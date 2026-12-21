@@ -488,6 +488,29 @@ export class GameRenderer {
         ctx.fill();
       }
 
+      // Live brass angle indicator pill under active mirror
+      if (selGlow > 0.08) {
+        ctx.save();
+        ctx.globalAlpha = selGlow * 0.92;
+        const degText = `${interpDeg >= 0 ? '+' : ''}${Math.round(interpDeg)}°`;
+        const isHit = m.atLimit !== 0;
+        const isFocused = m.beamFocus > SHARED_PHYSICS.focusThreshold && !m.blocked;
+        ctx.fillStyle = 'rgba(10, 19, 22, 0.82)';
+        ctx.strokeStyle = isHit ? PALETTE.danger : (isFocused ? PALETTE.sunbeam : PALETTE.glassBorder);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(-28, 86, 56, 20, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isHit ? '#FFD3CE' : (isFocused ? PALETTE.sunbeam : PALETTE.steam);
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(degText, 0, 96);
+        ctx.restore();
+      }
+
       ctx.restore();
     }
   }
