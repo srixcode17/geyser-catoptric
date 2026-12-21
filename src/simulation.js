@@ -61,6 +61,8 @@ export class GameSimulation {
       blockedByGeyserId: null,
       beamEndX: m.x,
       beamEndY: m.y,
+      prevBeamEndX: m.x,
+      prevBeamEndY: m.y,
       beamDirX: 1,
       beamDirY: 0,
       beamAngleRad: 0,
@@ -145,6 +147,8 @@ export class GameSimulation {
 
     for (let i = 0; i < this.mirrors.length; i++) {
       this.mirrors[i].prevAngleDeg = this.mirrors[i].angleDeg;
+      this.mirrors[i].prevBeamEndX = this.mirrors[i].beamEndX;
+      this.mirrors[i].prevBeamEndY = this.mirrors[i].beamEndY;
     }
 
     // 1. Handle mirror switching

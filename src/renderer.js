@@ -372,13 +372,19 @@ export class GameRenderer {
       ctx.lineTo(m.x, m.y - 16);
       ctx.stroke();
 
-      // Outgoing reflected beam (mirror -> clipped endpoint or receiver)
+      // Outgoing reflected beam (mirror -> smoothly interpolated clipped endpoint or receiver)
       const beamStartX = m.x;
       const beamStartY = m.y - 16;
+      const endX = m.prevBeamEndX !== undefined
+        ? m.prevBeamEndX + (m.beamEndX - m.prevBeamEndX) * alpha
+        : m.beamEndX;
+      const endY = m.prevBeamEndY !== undefined
+        ? m.prevBeamEndY + (m.beamEndY - m.prevBeamEndY) * alpha
+        : m.beamEndY;
       const outWidthOuter = 18 + (1 - f) * 34 + fog * 18;
       const outWidthCore = 4 + f * 9;
 
-      const outGrad = ctx.createLinearGradient(beamStartX, beamStartY, m.beamEndX, m.beamEndY);
+      const outGrad = ctx.createLinearGradient(beamStartX, beamStartY, endX, endY);
       const rCol = Math.round(255 - fog * 21);
       const gCol = Math.round(211 + fog * 33);
       const bCol = Math.round(107 + fog * 137);
@@ -392,7 +398,7 @@ export class GameRenderer {
       ctx.lineWidth = outWidthOuter;
       ctx.beginPath();
       ctx.moveTo(beamStartX, beamStartY);
-      ctx.lineTo(m.beamEndX, m.beamEndY);
+      ctx.lineTo(endX, endY);
       ctx.stroke();
 
       // Bright inner core when focused (extra lock-on brilliance when above charging threshold)
@@ -402,7 +408,7 @@ export class GameRenderer {
       ctx.lineWidth = locked ? outWidthCore + 2.5 : outWidthCore;
       ctx.beginPath();
       ctx.moveTo(beamStartX, beamStartY);
-      ctx.lineTo(m.beamEndX, m.beamEndY);
+      ctx.lineTo(endX, endY);
       ctx.stroke();
 
       // Scatter glow when plume blocks beam
