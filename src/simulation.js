@@ -113,12 +113,14 @@ export class GameSimulation {
     if (this.mirrors.length <= 1) return false;
     const n = this.mirrors.length;
     this.activeMirrorIndex = (this.activeMirrorIndex + delta + n) % n;
+    this.mirrors[this.activeMirrorIndex].switchFlash = 1;
     return true;
   }
 
   setActiveMirror(index) {
     if (index >= 0 && index < this.mirrors.length) {
       this.activeMirrorIndex = index;
+      this.mirrors[index].switchFlash = 1;
       return true;
     }
     return false;
@@ -207,9 +209,10 @@ export class GameSimulation {
       m.pivotX = m.x;
       m.pivotY = m.y - 16;
 
-      // Smooth selection highlight transition (0..1)
+      // Smooth selection highlight transition (0..1) and switch ring flash decay
       const selTarget = i === this.activeMirrorIndex ? 1 : 0;
       m.selectionGlow += (selTarget - m.selectionGlow) * (1 - Math.exp(-10 * dt));
+      m.switchFlash = Math.max(0, m.switchFlash - dt * 2.6);
 
       if (i === this.activeMirrorIndex && Math.abs(m.angularVelocityDeg) > 10) {
         this._events.push({

@@ -413,6 +413,18 @@ export class GameRenderer {
           ctx.setLineDash([]);
         }
 
+        // Expanding cyan pulse ring on mirror switch (Level 2)
+        if (sim.mirrors.length > 1 && m.switchFlash > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = m.switchFlash * 0.75;
+          ctx.strokeStyle = PALETTE.safe;
+          ctx.lineWidth = 3.5 * m.switchFlash + 1;
+          ctx.beginPath();
+          ctx.arc(0, 4, 72 + (1 - m.switchFlash) * 44, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
         // Subtle brass elevation arc & mechanical limit stops around pivot
         ctx.globalAlpha = selGlow;
         const arcR = 92;
