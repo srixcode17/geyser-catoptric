@@ -126,8 +126,16 @@ export class GameRenderer {
     }
     ctx.restore();
 
-    // Subtle redline heat vignette when pressure >= redline
-    if (sim.pressure >= sim.config.redline) {
+    // Progressive pressure warning vignette (amber caution at 65% -> pulsing crimson at redline)
+    if (sim.pressure >= 65 && sim.pressure < sim.config.redline) {
+      const warn = clamp((sim.pressure - 65) / Math.max(1, sim.config.redline - 65), 0, 1);
+      ctx.save();
+      ctx.strokeStyle = PALETTE.sulfur;
+      ctx.lineWidth = 10 + warn * 6;
+      ctx.globalAlpha = warn * (0.14 + 0.08 * Math.sin(timeSec * 6));
+      ctx.strokeRect(6, 6, CANVAS_WIDTH - 12, CANVAS_HEIGHT - 12);
+      ctx.restore();
+    } else if (sim.pressure >= sim.config.redline) {
       const danger = clamp(
         (sim.pressure - sim.config.redline) / (SHARED_PHYSICS.maxPressure - sim.config.redline),
         0,
@@ -136,8 +144,8 @@ export class GameRenderer {
       const pulse = 0.55 + 0.45 * Math.sin(timeSec * 12);
       ctx.save();
       ctx.strokeStyle = PALETTE.danger;
-      ctx.lineWidth = 18;
-      ctx.globalAlpha = danger * pulse * 0.45;
+      ctx.lineWidth = 18 + danger * 8;
+      ctx.globalAlpha = danger * pulse * 0.48;
       ctx.strokeRect(9, 9, CANVAS_WIDTH - 18, CANVAS_HEIGHT - 18);
       ctx.restore();
     }
