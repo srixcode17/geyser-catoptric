@@ -30,6 +30,8 @@ export class GameHud {
   constructor(assets) {
     this.assets = assets;
     this.buttons = [];
+    this.displayPressure = 18;
+    this._lastHudTime = null;
   }
 
   hitTest(x, y) {
@@ -73,12 +75,16 @@ export class GameHud {
     const cy = 94;
     const radius = 72;
     const interpP = sim.prevPressure + (sim.pressure - sim.prevPressure) * alpha;
-    const normP = clamp(interpP / SHARED_PHYSICS.maxPressure, 0, 1);
+    const dtHud = this._lastHudTime === null ? 1 / 60 : Math.min(0.05, Math.max(0, timeSec - this._lastHudTime));
+    this._lastHudTime = timeSec;
+    this.displayPressure += (interpP - this.displayPressure) * (1 - Math.exp(-12 * dtHud));
+    const smoothP = Math.abs(interpP - this.displayPressure) > 15 ? interpP : this.displayPressure;
+    const normP = clamp(smoothP / SHARED_PHYSICS.maxPressure, 0, 1);
 
     // Damped needle jitter near redline
     let jitterRad = 0;
-    if (interpP >= sim.config.redline - 6) {
-      const intensity = clamp((interpP - (sim.config.redline - 6)) / 21, 0, 1);
+    if (smoothP >= sim.config.redline - 6) {
+      const intensity = clamp((smoothP - (sim.config.redline - 6)) / 21, 0, 1);
       jitterRad = (Math.sin(timeSec * 47) * 0.65 + Math.cos(timeSec * 83) * 0.35) * 0.08 * intensity;
     }
 
