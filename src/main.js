@@ -253,6 +253,19 @@ function fixedUpdate(dt) {
           0.45,
           '#FFD36B',
         );
+      } else if (Math.random() < 0.25) {
+        // Subtle ambient geothermal wisps rising from calm vents
+        particles.spawn(
+          g.x + (Math.random() - 0.5) * 32,
+          g.groundY - 14,
+          (Math.random() - 0.5) * 14,
+          -24 - Math.random() * 20,
+          7 + Math.random() * 6,
+          12,
+          1.2 + Math.random() * 0.5,
+          0.18,
+          PALETTE.steam,
+        );
       }
     }
 

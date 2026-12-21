@@ -99,6 +99,7 @@ export class ParticlePool {
       p.y += p.vy * dt;
       p.size = Math.max(1, p.size + p.grow * dt);
       p.vx *= 0.985;
+      p.vy *= 0.996; // natural upward deceleration/dissipation
     }
   }
 
@@ -108,7 +109,8 @@ export class ParticlePool {
       const p = this.pool[i];
       if (!p.active) continue;
       const t = p.life / p.maxLife;
-      const a = p.alpha * (1 - t);
+      const fadeIn = Math.min(1, t * 5);
+      const a = p.alpha * fadeIn * (1 - t);
       if (a <= 0.01) continue;
       ctx.globalAlpha = a;
       ctx.fillStyle = p.color;
