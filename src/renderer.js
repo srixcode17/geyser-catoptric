@@ -381,7 +381,7 @@ export class GameRenderer {
         ctx.arc(0, -16, arcR, Math.min(arcStart, arcEnd), Math.max(arcStart, arcEnd));
         ctx.stroke();
 
-        // Limit stop markers (light up amber/red when mirror reaches its mechanical limit)
+        // Limit stop markers (light up amber/red with expanding ring when mirror hits its mechanical limit)
         const stops = [
           { rad: arcStart, hit: m.atLimit === -1 },
           { rad: arcEnd, hit: m.atLimit === 1 },
@@ -389,11 +389,21 @@ export class GameRenderer {
         for (const s of stops) {
           const sx = Math.cos(s.rad) * arcR;
           const sy = -16 + Math.sin(s.rad) * arcR;
+          if (s.hit && m.limitPulse > 0.05) {
+            ctx.save();
+            ctx.strokeStyle = PALETTE.danger;
+            ctx.globalAlpha = m.limitPulse * 0.85 * selGlow;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 6 + (1 - m.limitPulse) * 14, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
           ctx.fillStyle = s.hit
             ? (m.limitPulse > 0.1 ? PALETTE.danger : PALETTE.sulfur)
             : 'rgba(224, 164, 99, 0.45)';
           ctx.beginPath();
-          ctx.arc(sx, sy, s.hit ? 5 + m.limitPulse * 2 : 3.5, 0, Math.PI * 2);
+          ctx.arc(sx, sy, s.hit ? 5 + m.limitPulse * 2.5 : 3.5, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.restore();
