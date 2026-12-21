@@ -22,7 +22,7 @@ export class GameRenderer {
     this.shakeTrauma = Math.max(0, this.shakeTrauma - dt * 2.4);
   }
 
-  render(ctx, sim, alpha, timeSec) {
+  render(ctx, sim, alpha, timeSec, pointerHint = null) {
     ctx.save();
 
     // Trauma-based diminishing screen shake (50-200ms punchy feel)
@@ -47,6 +47,11 @@ export class GameRenderer {
 
     // 5. Dynamic sunbeams (incoming ray -> mirror -> reflected clipped ray)
     this._drawBeams(ctx, sim, alpha);
+
+    // 5b. Subtle mouse aiming direction guide when actively aiming by cursor
+    if (pointerHint && pointerHint.active) {
+      this._drawAimGuide(ctx, sim, pointerHint);
+    }
 
     // 6. Parabolic mirrors (5-frame animation strip mapped to mirrorAngle)
     this._drawMirrors(ctx, sim, alpha, timeSec);
@@ -337,6 +342,45 @@ export class GameRenderer {
       }
     }
 
+    ctx.restore();
+  }
+
+  _drawAimGuide(ctx, sim, pointerHint) {
+    const m = sim.getActiveMirror();
+    if (!m) return;
+    const dx = pointerHint.x - m.pivotX;
+    const dy = pointerHint.y - m.pivotY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 24) return;
+
+    ctx.save();
+    ctx.strokeStyle = PALETTE.safe;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 8]);
+    ctx.beginPath();
+    ctx.moveTo(m.pivotX, m.pivotY);
+    ctx.lineTo(pointerHint.x, pointerHint.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Miniature brass crosshair reticle at cursor
+    ctx.globalAlpha = 0.65;
+    ctx.strokeStyle = PALETTE.sunbeam;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(pointerHint.x, pointerHint.y, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pointerHint.x - 14, pointerHint.y);
+    ctx.lineTo(pointerHint.x - 5, pointerHint.y);
+    ctx.moveTo(pointerHint.x + 5, pointerHint.y);
+    ctx.lineTo(pointerHint.x + 14, pointerHint.y);
+    ctx.moveTo(pointerHint.x, pointerHint.y - 14);
+    ctx.lineTo(pointerHint.x, pointerHint.y - 5);
+    ctx.moveTo(pointerHint.x, pointerHint.y + 5);
+    ctx.lineTo(pointerHint.x, pointerHint.y + 14);
+    ctx.stroke();
     ctx.restore();
   }
 

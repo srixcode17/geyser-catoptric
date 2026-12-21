@@ -305,7 +305,11 @@ function frame(now) {
   }
   const alpha = accumulator / FIXED_DT;
 
-  renderer.render(ctx, sim, alpha, totalTime);
+  const pointerHint = fsm.is(GAME_STATES.PLAYING) && input.inputMode === 'mouse'
+    ? { active: true, x: input.mouseX, y: input.mouseY }
+    : null;
+
+  renderer.render(ctx, sim, alpha, totalTime, pointerHint);
   hud.render(ctx, fsm.state, sim, audio.muted, alpha, totalTime);
 
   requestAnimationFrame(frame);
