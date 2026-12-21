@@ -446,15 +446,29 @@ export class GameRenderer {
         ctx.fill();
       }
 
-      // Scatter glow when plume blocks beam
+      // Scatter glow & steam deflection rays when plume blocks sunlight
       if (m.blocked) {
-        const sg = ctx.createRadialGradient(m.beamEndX, m.beamEndY, 4, m.beamEndX, m.beamEndY, 42);
-        sg.addColorStop(0, 'rgba(234, 244, 244, 0.72)');
+        const pulse = 0.85 + 0.15 * Math.sin(timeSec * 16 + i);
+        const sg = ctx.createRadialGradient(endX, endY, 4, endX, endY, 54 * pulse);
+        sg.addColorStop(0, 'rgba(234, 244, 244, 0.88)');
+        sg.addColorStop(0.5, 'rgba(255, 211, 107, 0.35)');
         sg.addColorStop(1, 'rgba(255, 211, 107, 0)');
         ctx.fillStyle = sg;
         ctx.beginPath();
-        ctx.arc(m.beamEndX, m.beamEndY, 42, 0, Math.PI * 2);
+        ctx.arc(endX, endY, 54 * pulse, 0, Math.PI * 2);
         ctx.fill();
+
+        // Scattered vapor streaks fanning out from hit point
+        ctx.strokeStyle = 'rgba(234, 244, 244, 0.55)';
+        ctx.lineWidth = 2;
+        for (let ray = -2; ray <= 2; ray++) {
+          const ang = m.beamAngleRad + ray * 0.42 + Math.sin(timeSec * 9 + ray) * 0.08;
+          const len = 26 + Math.abs(ray) * 8;
+          ctx.beginPath();
+          ctx.moveTo(endX, endY);
+          ctx.lineTo(endX - Math.cos(ang) * len, endY - Math.sin(ang) * len);
+          ctx.stroke();
+        }
       }
     }
 
