@@ -105,7 +105,9 @@ function processSimEvents() {
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
     if (ev.type === 'tilt') {
-      audio.playTilt();
+      audio.playTilt(ev.speed);
+    } else if (ev.type === 'limit') {
+      audio.playLimitStop();
     } else if (ev.type === 'switchMirror') {
       audio.playSwitchMirror();
     } else if (ev.type === 'warning') {

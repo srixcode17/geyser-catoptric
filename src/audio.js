@@ -9,6 +9,7 @@ export class AudioEngine {
     this._ventGain = null;
     this._ventSource = null;
     this._lastTiltAt = 0;
+    this._lastLimitAt = 0;
   }
 
   unlock() {
@@ -77,25 +78,61 @@ export class AudioEngine {
     this._ventGain.gain.setTargetAtTime(target, now, active ? 0.05 : 0.08);
   }
 
-  playTilt() {
+  playTilt(speed = 0.6) {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;
-    if (now - this._lastTiltAt < 0.08) return;
+    // Throttle ratchet ticks so continuous rotation sounds crisp, never spammy
+    const minInterval = 0.14 - Math.min(0.05, speed * 0.05);
+    if (now - this._lastTiltAt < minInterval) return;
     this._lastTiltAt = now;
 
+    // Subtle brass gear body click
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(210, now + 0.045);
+    const baseFreq = 260 + speed * 90;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.38, now + 0.025);
 
-    gain.gain.setValueAtTime(0.035, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+    const vol = 0.018 + speed * 0.018;
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
 
     osc.connect(gain);
     gain.connect(this.ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.06);
+    osc.stop(now + 0.04);
+
+    // Subtle metallic high-frequency tick
+    const metal = this.ctx.createOscillator();
+    const mGain = this.ctx.createGain();
+    metal.type = 'square';
+    metal.frequency.setValueAtTime(1180 + speed * 260, now);
+    mGain.gain.setValueAtTime(vol * 0.25, now);
+    mGain.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
+    metal.connect(mGain);
+    mGain.connect(this.ctx.destination);
+    metal.start(now);
+    metal.stop(now + 0.016);
+  }
+
+  playLimitStop() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (now - this._lastLimitAt < 0.24) return;
+    this._lastLimitAt = now;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(72, now + 0.08);
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.095);
   }
 
   playSwitchMirror() {

@@ -353,17 +353,46 @@ export class GameRenderer {
       ctx.save();
       ctx.translate(m.x, m.y);
 
-      // Active mirror reticle ring in Level 2
-      if (sim.mirrors.length > 1 && isActive) {
+      // Active mirror reticle & mechanical brass angle arc feedback
+      if (isActive) {
         ctx.save();
-        const pulse = 1 + Math.sin(timeSec * 6) * 0.05;
-        ctx.strokeStyle = PALETTE.safe;
-        ctx.lineWidth = 3;
-        ctx.setLineDash([10, 6]);
+        if (sim.mirrors.length > 1) {
+          const pulse = 1 + Math.sin(timeSec * 5) * 0.04;
+          ctx.strokeStyle = PALETTE.safe;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath();
+          ctx.arc(0, 4, 80 * pulse, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Subtle brass elevation arc & mechanical limit stops around pivot
+        const arcR = 92;
+        const baseRad = m.facing >= 0 ? -0.42 : Math.PI + 0.42;
+        const arcStart = baseRad + (minDeg * Math.PI) / 180;
+        const arcEnd = baseRad + (maxDeg * Math.PI) / 180;
+        ctx.strokeStyle = 'rgba(224, 164, 99, 0.28)';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(0, 6, 76 * pulse, 0, Math.PI * 2);
+        ctx.arc(0, -16, arcR, Math.min(arcStart, arcEnd), Math.max(arcStart, arcEnd));
         ctx.stroke();
-        ctx.setLineDash([]);
+
+        // Limit stop markers (light up amber/red when mirror reaches its mechanical limit)
+        const stops = [
+          { rad: arcStart, hit: m.atLimit === -1 },
+          { rad: arcEnd, hit: m.atLimit === 1 },
+        ];
+        for (const s of stops) {
+          const sx = Math.cos(s.rad) * arcR;
+          const sy = -16 + Math.sin(s.rad) * arcR;
+          ctx.fillStyle = s.hit
+            ? (m.limitPulse > 0.1 ? PALETTE.danger : PALETTE.sulfur)
+            : 'rgba(224, 164, 99, 0.45)';
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.hit ? 5 + m.limitPulse * 2 : 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
 
@@ -372,16 +401,37 @@ export class GameRenderer {
         const frameIdx = clamp(Math.round(norm * (frames.length - 1)), 0, frames.length - 1);
         const sprite = frames[frameIdx];
 
-        // Subtle continuous micro-tilt so 5-frame sprite feels silky smooth
+        // Subtle continuous micro-tilt around the GEAR PIVOT ONLY — tripod stays rock-solid!
         const frameCenterNorm = frameIdx / (frames.length - 1);
-        const microTiltRad = (norm - frameCenterNorm) * 0.14;
+        const microTiltRad = (norm - frameCenterNorm) * 0.16;
+        const drawH = 196;
+        const drawW = (sprite.width / sprite.height) * drawH;
+        const imgX = -drawW * 0.5;
+        const imgY = -drawH * 0.56;
+        const pivotY = -12; // exact brass yoke/gear axle height in local coords
 
         ctx.save();
         if (m.facing < 0) ctx.scale(-1, 1);
-        const drawH = 196;
-        const drawW = (sprite.width / sprite.height) * drawH;
+
+        // 1. Stationary tripod mount base (never tilts or shifts)
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-drawW, pivotY, drawW * 2, drawH);
+        ctx.clip();
+        ctx.drawImage(sprite, imgX, imgY, drawW, drawH);
+        ctx.restore();
+
+        // 2. Rotating upper parabolic dish around the exact gear pivot
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-drawW, -drawH, drawW * 2, drawH + pivotY + 4);
+        ctx.clip();
+        ctx.translate(0, pivotY);
         ctx.rotate(microTiltRad);
-        ctx.drawImage(sprite, -drawW * 0.5, -drawH * 0.56, drawW, drawH);
+        ctx.translate(0, -pivotY);
+        ctx.drawImage(sprite, imgX, imgY, drawW, drawH);
+        ctx.restore();
+
         ctx.restore();
       } else {
         // Clean placeholder mirror if sprite failed to load

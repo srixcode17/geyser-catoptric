@@ -93,5 +93,29 @@ Before launching the browser check, Node regression testing and direct visual in
 
 ---
 
+## Mirror Movement Enhancement — Milestone 1 (2026-12-22)
+
+### Summary of Changes
+- **Smooth mechanical rotation** (`src/simulation.js`): Added `targetAngleDeg`, `angularVelocityDeg`, exponential damping toward target for both keyboard and mouse controls, and invariant `pivotX` / `pivotY` coordinates.
+- **Stationary tripod mount** (`src/renderer.js`): Split mirror rendering at the brass gear pivot (`pivotY = -12`) so the tripod legs stay rock-solid while only the upper parabolic dish rotates smoothly around the axle.
+- **Rotation boundary stops** (`src/simulation.js`, `src/renderer.js`, `src/audio.js`): Added `atLimit` (`-1`/`0`/`+1`), `limitPulse`, edge-triggered `limit` event, brass elevation arc with limit stop dots (amber/red flash at stop), and subtle brass stop thud SFX (`playLimitStop()`).
+- **Metallic movement SFX** (`src/audio.js`): Upgraded `playTilt(speed)` to a throttled metallic brass ratchet click + subtle body tick respecting mute state.
+- **Level 2 selection feedback** (`src/renderer.js`): Enhanced active mirror reticle + brass elevation arc while keeping inactive mirrors visible at their retained angles.
+
+### Automated Tests — PASS
+- `node --check` passed on `src/simulation.js`, `src/audio.js`, `src/renderer.js`, `src/main.js`.
+- **Smooth rotation & reflection accuracy**: Eases progressively toward target (no instant snap), settles at `< 0.2°` error, `beamFocus > 0.99`.
+- **Pivot consistency**: `pivotX` and `pivotY` remained identical across full `-55°` to `+55°` sweep.
+- **Rotation boundaries**: Clamped strictly to `[-55°, +55°]`, `atLimit` reports `-1`/`+1`, `limit` event emitted, `limitPulse > 0`.
+- **Level 2 compatibility**: Inactive mirror retained its exact previous angle while active mirror rotated.
+- **Regression suite**: `ALL_MIRROR_AND_REGRESSION_TESTS_PASSED | L1_win_s=14.8 | L2_win_s=20.1 | L2_600ticks_ms=7.41`.
+
+### Live Browser QA (`http://127.0.0.1:4173`) — PASS
+- **Network & Console**: **48/48 HTTP `200 OK`**, **0 console errors**, **0 failed requests**.
+- **Level 1**: Brass elevation arc + limit dots visible; holding `KeyD` hit `+55°` limit with lit amber/red stop dot and stationary tripod feet; mouse aiming smoothly settled onto receiver (`charge` `2% → 31%`); nudged charge arc frames crystal glass cleanly.
+- **Level 2** (host-verified `final_step_47.png`): Both mirrors & receivers visible; `KeyE` shifted cyan reticle + brass arc + `MIRROR 2 (Q/E)` badge to Mirror 2 while Mirror 1 retained its tilted downward angle; warning telegraph glow clean with no magenta edges; no floating seam at pivot line.
+
+---
+
 ## Note on Server
 The local Node static server used for testing is running on `http://127.0.0.1:4173`. No deployment has been performed.

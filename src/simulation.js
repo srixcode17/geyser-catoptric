@@ -38,11 +38,18 @@ export class GameSimulation {
       id: m.id,
       x: m.x,
       y: m.y,
+      pivotX: m.x,
+      pivotY: m.y - 16,
       facing: m.facing,
       sunOriginX: m.sunOriginX,
       sunOriginY: m.sunOriginY,
       angleDeg: m.initialAngleDeg,
       prevAngleDeg: m.initialAngleDeg,
+      targetAngleDeg: m.initialAngleDeg,
+      angularVelocityDeg: 0,
+      atLimit: 0, // -1 min, 0 none, +1 max
+      limitPulse: 0, // 0..1 visual stop feedback
+      _prevAtLimit: 0,
       beamFocus: 0,
       rawAngleErrorDeg: 0,
       blocked: false,
@@ -134,33 +141,68 @@ export class GameSimulation {
       this._events.push({ type: 'switchMirror', mirrorIndex: this.activeMirrorIndex });
     }
 
-    // 2. Update active mirror angle (inactive mirror in L2 retains its last angle)
+    // 2. Smooth mechanical mirror rotation (inactive mirrors retain angle & settle cleanly)
     const active = this.getActiveMirror();
     const pairReceiver = this.receivers[active.id];
     const minDeg = SHARED_PHYSICS.mirrorMinAngleDeg;
     const maxDeg = SHARED_PHYSICS.mirrorMaxAngleDeg;
 
     if (inputState.inputMode === 'mouse' && inputState.mouseTarget) {
-      const desired = clamp(
-        angleDegTowardTarget(active, pairReceiver, inputState.mouseTarget.x, inputState.mouseTarget.y),
-        minDeg,
-        maxDeg,
+      const rawDesired = angleDegTowardTarget(
+        active,
+        pairReceiver,
+        inputState.mouseTarget.x,
+        inputState.mouseTarget.y,
       );
-      const t = 1 - Math.exp(-cfg.mirrorMouseLerp * dt);
-      const prev = active.angleDeg;
-      active.angleDeg = clamp(prev + (desired - prev) * t, minDeg, maxDeg);
-      if (Math.abs(active.angleDeg - prev) > 0.25) {
-        this._events.push({ type: 'tilt', mirrorId: active.id });
-      }
+      active.targetAngleDeg = clamp(rawDesired, minDeg, maxDeg);
     } else if (inputState.tiltAxis) {
-      const prev = active.angleDeg;
-      active.angleDeg = clamp(
-        prev + inputState.tiltAxis * cfg.mirrorKeyboardSpeedDeg * dt,
-        minDeg,
-        maxDeg,
-      );
-      if (Math.abs(active.angleDeg - prev) > 0.01) {
-        this._events.push({ type: 'tilt', mirrorId: active.id });
+      const rawDesired = active.targetAngleDeg + inputState.tiltAxis * cfg.mirrorKeyboardSpeedDeg * dt;
+      active.targetAngleDeg = clamp(rawDesired, minDeg, maxDeg);
+      // Detect pushing into mechanical rotation stop
+      if (rawDesired < minDeg - 0.01 && active.angleDeg <= minDeg + 0.35) {
+        active.limitPulse = 1;
+      } else if (rawDesired > maxDeg + 0.01 && active.angleDeg >= maxDeg - 0.35) {
+        active.limitPulse = 1;
+      }
+    }
+
+    // Integrate every mirror smoothly toward its own targetAngleDeg (no snap, exact pivot)
+    const stiffness = cfg.mirrorMouseLerp * 1.15;
+    for (let i = 0; i < this.mirrors.length; i++) {
+      const m = this.mirrors[i];
+      const prev = m.angleDeg;
+      const error = m.targetAngleDeg - prev;
+      const smoothFactor = 1 - Math.exp(-stiffness * dt);
+      const nextAngle = clamp(prev + error * smoothFactor, minDeg, maxDeg);
+      m.angleDeg = Math.abs(error) < 0.005 ? m.targetAngleDeg : nextAngle;
+      m.angularVelocityDeg = dt > 0 ? (m.angleDeg - prev) / dt : 0;
+
+      // Track mechanical limit contact & decay pulse
+      if (m.angleDeg <= minDeg + 0.05) {
+        m.atLimit = -1;
+      } else if (m.angleDeg >= maxDeg - 0.05) {
+        m.atLimit = 1;
+      } else {
+        m.atLimit = 0;
+      }
+
+      if (m.atLimit !== 0 && m._prevAtLimit === 0 && i === this.activeMirrorIndex) {
+        m.limitPulse = 1;
+        this._events.push({ type: 'limit', mirrorId: m.id, side: m.atLimit });
+      }
+      m._prevAtLimit = m.atLimit;
+      m.limitPulse = Math.max(0, m.limitPulse - dt * 2.8);
+
+      // Keep mechanical pivot invariant
+      m.pivotX = m.x;
+      m.pivotY = m.y - 16;
+
+      if (i === this.activeMirrorIndex && Math.abs(m.angularVelocityDeg) > 10) {
+        this._events.push({
+          type: 'tilt',
+          mirrorId: m.id,
+          speed: Math.min(1, Math.abs(m.angularVelocityDeg) / cfg.mirrorKeyboardSpeedDeg),
+        });
       }
     }
 
