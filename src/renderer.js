@@ -404,9 +404,10 @@ export class GameRenderer {
         const frameIdx = clamp(Math.round(norm * (frames.length - 1)), 0, frames.length - 1);
         const sprite = frames[frameIdx];
 
-        // Subtle continuous micro-tilt around the GEAR PIVOT ONLY — tripod stays rock-solid!
+        // Subtle mechanical idle breathing micro-shimmer (visual only, never changes physics angle)
         const frameCenterNorm = frameIdx / (frames.length - 1);
-        const microTiltRad = (norm - frameCenterNorm) * 0.16;
+        const idleRad = Math.sin(timeSec * 1.9 + i * 2.1) * 0.008;
+        const microTiltRad = (norm - frameCenterNorm) * 0.16 + idleRad;
         const drawH = 196;
         const drawW = (sprite.width / sprite.height) * drawH;
         const imgX = -drawW * 0.5;
@@ -437,6 +438,13 @@ export class GameRenderer {
         ctx.translate(0, -pivotY);
         ctx.drawImage(sprite, imgX, imgY, drawW, drawH);
         ctx.restore();
+
+        // 3. Subtle brass axle glint (gives life to the pivot joint without shifting position)
+        const glint = 0.28 + 0.22 * Math.sin(timeSec * 3.1 + i);
+        ctx.fillStyle = `rgba(255, 226, 150, ${glint})`;
+        ctx.beginPath();
+        ctx.arc(10, pivotY + 2, 2.5, 0, Math.PI * 2);
+        ctx.fill();
 
         ctx.restore();
       } else {
