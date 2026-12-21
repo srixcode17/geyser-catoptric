@@ -252,6 +252,25 @@ function fixedUpdate(dt) {
         );
       }
     }
+
+    // Golden energy sparks orbiting/rising around actively charging receivers
+    for (const r of sim.receivers) {
+      if (r.charging) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = r.radius * (0.55 + Math.random() * 0.45);
+        particles.spawn(
+          r.x + Math.cos(ang) * rad,
+          r.y - 14 + Math.sin(ang) * rad,
+          (Math.random() - 0.5) * 22,
+          -28 - Math.random() * 34,
+          2.2 + Math.random() * 2.4,
+          -1.5,
+          0.45 + Math.random() * 0.3,
+          0.82,
+          Math.random() > 0.35 ? PALETTE.sunbeam : PALETTE.safe,
+        );
+      }
+    }
   }
 
   particles.update(dt);
