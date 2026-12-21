@@ -46,7 +46,7 @@ export class GameRenderer {
     this._drawReceivers(ctx, sim, timeSec);
 
     // 5. Dynamic sunbeams (incoming ray -> mirror -> reflected clipped ray)
-    this._drawBeams(ctx, sim, alpha);
+    this._drawBeams(ctx, sim, alpha, timeSec);
 
     // 5b. Subtle mouse aiming direction guide when actively aiming by cursor
     if (pointerHint && pointerHint.active) {
@@ -344,7 +344,7 @@ export class GameRenderer {
     }
   }
 
-  _drawBeams(ctx, sim, alpha) {
+  _drawBeams(ctx, sim, alpha, timeSec = 0) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
@@ -395,9 +395,11 @@ export class GameRenderer {
       ctx.lineTo(m.beamEndX, m.beamEndY);
       ctx.stroke();
 
-      // Bright inner core when focused
-      ctx.strokeStyle = `rgba(255, 250, 224, ${m.blocked ? 0.32 : 0.35 + f * 0.6})`;
-      ctx.lineWidth = outWidthCore;
+      // Bright inner core when focused (extra lock-on brilliance when above charging threshold)
+      const locked = f > SHARED_PHYSICS.focusThreshold && !m.blocked;
+      const shimmer = locked ? 0.92 + 0.08 * Math.sin(timeSec * 18 + i) : 1;
+      ctx.strokeStyle = `rgba(255, 250, 224, ${m.blocked ? 0.30 : (0.30 + f * 0.68) * shimmer})`;
+      ctx.lineWidth = locked ? outWidthCore + 2.5 : outWidthCore;
       ctx.beginPath();
       ctx.moveTo(beamStartX, beamStartY);
       ctx.lineTo(m.beamEndX, m.beamEndY);
