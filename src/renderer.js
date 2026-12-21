@@ -112,6 +112,20 @@ export class GameRenderer {
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
 
+    // Subtle drifting geothermal mist bands across the basin horizon (zero allocations)
+    ctx.save();
+    for (let b = 0; b < 3; b++) {
+      const driftX = ((timeSec * (12 + b * 6) + b * 430) % (CANVAS_WIDTH + 480)) - 240;
+      const by = 468 + b * 36 + Math.sin(timeSec * 0.7 + b) * 6;
+      const bw = 260 + b * 60;
+      const mist = ctx.createRadialGradient(driftX, by, 10, driftX, by, bw * 0.5);
+      mist.addColorStop(0, 'rgba(234, 244, 244, 0.08)');
+      mist.addColorStop(1, 'rgba(234, 244, 244, 0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(driftX - bw * 0.5, by - 50, bw, 100);
+    }
+    ctx.restore();
+
     // Subtle redline heat vignette when pressure >= redline
     if (sim.pressure >= sim.config.redline) {
       const danger = clamp(
