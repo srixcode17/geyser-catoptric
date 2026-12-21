@@ -1,0 +1,451 @@
+// Layered 2D Canvas renderer for Geyser Catoptric.
+// Uses pre-cached offscreen sprites, placeholder fallbacks if any asset is missing,
+// dynamic procedural sunbeams with plume occlusion, and capped trauma screen shake.
+
+import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, SHARED_PHYSICS } from './config.js';
+import { clamp } from './physics.js';
+
+export class GameRenderer {
+  constructor(assets, particles) {
+    this.assets = assets;
+    this.particles = particles;
+    this.shakeTrauma = 0;
+    this.shakeTime = 0;
+  }
+
+  addShake(amount = 0.7) {
+    this.shakeTrauma = clamp(this.shakeTrauma + amount, 0, 1);
+  }
+
+  updateShake(dt) {
+    this.shakeTime += dt;
+    this.shakeTrauma = Math.max(0, this.shakeTrauma - dt * 2.4);
+  }
+
+  render(ctx, sim, alpha, timeSec) {
+    ctx.save();
+
+    // Trauma-based diminishing screen shake (50-200ms punchy feel)
+    if (this.shakeTrauma > 0.005) {
+      const mag = this.shakeTrauma * this.shakeTrauma * SHARED_PHYSICS.shakeMaxPx;
+      const ox = Math.sin(this.shakeTime * 57) * mag;
+      const oy = Math.cos(this.shakeTime * 63) * mag;
+      ctx.translate(ox, oy);
+    }
+
+    // 1. Background
+    this._drawBackground(ctx, sim.config.bgKey);
+
+    // 2. Subtle ambient sunrise warmth
+    this._drawAtmosphere(ctx, sim, timeSec);
+
+    // 3. Geyser vents + warning telegraphs
+    this._drawGeyserBases(ctx, sim, timeSec);
+
+    // 4. Solar receivers + charge rings
+    this._drawReceivers(ctx, sim, timeSec);
+
+    // 5. Dynamic sunbeams (incoming ray -> mirror -> reflected clipped ray)
+    this._drawBeams(ctx, sim, alpha);
+
+    // 6. Parabolic mirrors (5-frame animation strip mapped to mirrorAngle)
+    this._drawMirrors(ctx, sim, alpha, timeSec);
+
+    // 7. Active steam eruption plumes (6-frame strip)
+    this._drawEruptions(ctx, sim);
+
+    // 8. Pooled particles (steam wisps, focus sparks, vent vapor)
+    this.particles.render(ctx);
+
+    // 9. Vent fog basin haze overlay
+    if (sim.ventFog > 0.01) {
+      ctx.save();
+      ctx.globalAlpha = sim.ventFog * 0.42;
+      const fogGrad = ctx.createLinearGradient(0, 140, 0, CANVAS_HEIGHT);
+      fogGrad.addColorStop(0, 'rgba(234, 244, 244, 0.08)');
+      fogGrad.addColorStop(0.55, 'rgba(234, 244, 244, 0.52)');
+      fogGrad.addColorStop(1, 'rgba(234, 244, 244, 0.85)');
+      ctx.fillStyle = fogGrad;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  _drawBackground(ctx, bgKey) {
+    const bg = this.assets.backgrounds[bgKey];
+    if (bg) {
+      ctx.drawImage(bg, 0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      return;
+    }
+    // Placeholder fallback gradient matching Style Bible
+    const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+    grad.addColorStop(0, '#3a4250');
+    grad.addColorStop(0.42, '#8A3B24');
+    grad.addColorStop(0.68, '#1d3238');
+    grad.addColorStop(1, PALETTE.rock);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    // Ground silhouette
+    ctx.fillStyle = PALETTE.rockDeep;
+    ctx.fillRect(0, 620, CANVAS_WIDTH, 100);
+  }
+
+  _drawAtmosphere(ctx, sim, timeSec) {
+    // Gentle sun glow at top corners corresponding to each mirror's incoming light
+    for (let i = 0; i < sim.mirrors.length; i++) {
+      const m = sim.mirrors[i];
+      const grad = ctx.createRadialGradient(
+        m.sunOriginX, m.sunOriginY, 10,
+        m.sunOriginX, m.sunOriginY, 260,
+      );
+      grad.addColorStop(0, 'rgba(255, 211, 107, 0.34)');
+      grad.addColorStop(0.45, 'rgba(255, 211, 107, 0.08)');
+      grad.addColorStop(1, 'rgba(255, 211, 107, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+
+    // Subtle redline heat vignette when pressure >= redline
+    if (sim.pressure >= sim.config.redline) {
+      const danger = clamp(
+        (sim.pressure - sim.config.redline) / (SHARED_PHYSICS.maxPressure - sim.config.redline),
+        0,
+        1,
+      );
+      const pulse = 0.55 + 0.45 * Math.sin(timeSec * 12);
+      ctx.save();
+      ctx.strokeStyle = PALETTE.danger;
+      ctx.lineWidth = 18;
+      ctx.globalAlpha = danger * pulse * 0.45;
+      ctx.strokeRect(9, 9, CANVAS_WIDTH - 18, CANVAS_HEIGHT - 18);
+      ctx.restore();
+    }
+  }
+
+  _drawGeyserBases(ctx, sim, timeSec) {
+    for (let i = 0; i < sim.geysers.length; i++) {
+      const g = sim.geysers[i];
+
+      // Steam vent base prop (switches between closed & actively venting valve sprite)
+      const ventSprite = sim.venting ? this.assets.ventActive : this.assets.ventIdle;
+      if (ventSprite) {
+        const vh = 86;
+        const vw = (ventSprite.width / ventSprite.height) * vh;
+        ctx.drawImage(ventSprite, g.x - vw * 0.44, g.groundY - vh * 0.78, vw, vh);
+      } else {
+        ctx.fillStyle = PALETTE.rust;
+        ctx.strokeStyle = PALETTE.outline;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.groundY, 54, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Warning telegraph glow (1.5s before eruption)
+      if (g.state === 'warning') {
+        const pulse = g.warningPulse;
+        ctx.save();
+        if (this.assets.warningTelegraph) {
+          const wt = this.assets.warningTelegraph;
+          const tw = 240;
+          const th = (wt.height / wt.width) * tw;
+          ctx.globalAlpha = 0.45 + 0.55 * pulse;
+          ctx.drawImage(wt, g.x - tw * 0.5, g.groundY - th * 0.65, tw, th);
+        }
+        // Diegetic ground danger arc + vertical telegraph hint
+        const glow = ctx.createRadialGradient(g.x, g.groundY - 6, 8, g.x, g.groundY - 6, 120);
+        glow.addColorStop(0, `rgba(229, 72, 58, ${0.65 * pulse})`);
+        glow.addColorStop(0.5, `rgba(232, 197, 71, ${0.32 * pulse})`);
+        glow.addColorStop(1, 'rgba(229, 72, 58, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(g.x - 130, g.groundY - 120, 260, 140);
+
+        // Faint dashed plume lane preview
+        ctx.strokeStyle = PALETTE.danger;
+        ctx.globalAlpha = 0.28 + 0.35 * pulse;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 8]);
+        ctx.strokeRect(
+          g.x - g.plumeWidth * 0.48,
+          g.groundY - g.plumeMaxHeight * 0.72,
+          g.plumeWidth * 0.96,
+          g.plumeMaxHeight * 0.72,
+        );
+        ctx.setLineDash([]);
+        ctx.restore();
+      } else if (g.state === 'calm' && Number.isFinite(g.cycleTimer) && g.cycleTimer < 3.0) {
+        // Very subtle pre-rumble shimmer
+        const pre = 1 - g.cycleTimer / 3.0;
+        ctx.save();
+        ctx.globalAlpha = pre * 0.28 * (0.6 + 0.4 * Math.sin(timeSec * 8));
+        ctx.fillStyle = PALETTE.sulfur;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.groundY - 4, 46, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  _drawReceivers(ctx, sim, timeSec) {
+    for (let i = 0; i < sim.receivers.length; i++) {
+      const r = sim.receivers[i];
+      const chargeNorm = r.charge / SHARED_PHYSICS.maxCharge;
+
+      // Ambient glow behind receiver when charging or focused
+      if (r.beamFocus > 0.25 || chargeNorm > 0.05) {
+        const glowRadius = 64 + r.beamFocus * 46 + Math.sin(timeSec * 7) * 5;
+        const grad = ctx.createRadialGradient(r.x, r.y, 10, r.x, r.y, glowRadius);
+        const coreColor = r.charging
+          ? `rgba(255, 211, 107, ${0.42 + r.beamFocus * 0.35})`
+          : `rgba(63, 208, 201, ${0.18 + chargeNorm * 0.2})`;
+        grad.addColorStop(0, coreColor);
+        grad.addColorStop(1, 'rgba(255, 211, 107, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Receiver sprite (blends from idle dark crystal to charged glowing crystal)
+      if (this.assets.receiverIdle && this.assets.receiverCharged) {
+        const sr = this.assets.receiverIdle;
+        const drawH = 176;
+        const drawW = (sr.width / sr.height) * drawH;
+        const rx = r.x - drawW * 0.5;
+        const ry = r.y - drawH * 0.34;
+        ctx.drawImage(this.assets.receiverIdle, rx, ry, drawW, drawH);
+        const glowAlpha = clamp(chargeNorm * 0.75 + (r.charging ? 0.35 : 0), 0, 1);
+        if (glowAlpha > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = glowAlpha;
+          ctx.drawImage(this.assets.receiverCharged, rx, ry, drawW, drawH);
+          ctx.restore();
+        }
+      } else {
+        ctx.save();
+        ctx.fillStyle = PALETTE.rock;
+        ctx.strokeStyle = PALETTE.outline;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = r.charging ? PALETTE.sunbeam : PALETTE.safe;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Diegetic circular charge arc framing the crystal glass panel
+      const arcCy = r.y - 14;
+      const arcRadius = r.radius - 2;
+      ctx.save();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(10, 19, 22, 0.72)';
+      ctx.beginPath();
+      ctx.arc(r.x, arcCy, arcRadius, -Math.PI * 0.5, Math.PI * 1.5);
+      ctx.stroke();
+
+      ctx.strokeStyle = r.charging ? PALETTE.sunbeam : (chargeNorm >= 1 ? PALETTE.sunbeam : PALETTE.safe);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(
+        r.x,
+        arcCy,
+        arcRadius,
+        -Math.PI * 0.5,
+        -Math.PI * 0.5 + Math.PI * 2 * chargeNorm,
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  _drawBeams(ctx, sim, alpha) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let i = 0; i < sim.mirrors.length; i++) {
+      const m = sim.mirrors[i];
+      const f = m.beamFocus;
+      const fog = sim.ventFog;
+
+      // Incoming sunlight ray (top corner -> mirror dish center)
+      const inGrad = ctx.createLinearGradient(m.sunOriginX, m.sunOriginY, m.x, m.y);
+      inGrad.addColorStop(0, 'rgba(255, 211, 107, 0.08)');
+      inGrad.addColorStop(1, `rgba(255, 211, 107, ${0.42 * (1 - fog * 0.35)})`);
+      ctx.strokeStyle = inGrad;
+      ctx.lineWidth = 28 - fog * 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(m.sunOriginX, m.sunOriginY);
+      ctx.lineTo(m.x, m.y - 16);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 245, 200, ${0.45 * (1 - fog * 0.45)})`;
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(m.sunOriginX, m.sunOriginY);
+      ctx.lineTo(m.x, m.y - 16);
+      ctx.stroke();
+
+      // Outgoing reflected beam (mirror -> clipped endpoint or receiver)
+      const beamStartX = m.x;
+      const beamStartY = m.y - 16;
+      const outWidthOuter = 18 + (1 - f) * 34 + fog * 18;
+      const outWidthCore = 4 + f * 9;
+
+      const outGrad = ctx.createLinearGradient(beamStartX, beamStartY, m.beamEndX, m.beamEndY);
+      const rCol = Math.round(255 - fog * 21);
+      const gCol = Math.round(211 + fog * 33);
+      const bCol = Math.round(107 + fog * 137);
+      const alphaOuter = m.blocked ? 0.36 : 0.24 + f * 0.42;
+
+      outGrad.addColorStop(0, `rgba(${rCol}, ${gCol}, ${bCol}, ${alphaOuter})`);
+      outGrad.addColorStop(0.85, `rgba(${rCol}, ${gCol}, ${bCol}, ${alphaOuter * 0.85})`);
+      outGrad.addColorStop(1, `rgba(${rCol}, ${gCol}, ${bCol}, ${m.blocked ? 0.12 : 0.08})`);
+
+      ctx.strokeStyle = outGrad;
+      ctx.lineWidth = outWidthOuter;
+      ctx.beginPath();
+      ctx.moveTo(beamStartX, beamStartY);
+      ctx.lineTo(m.beamEndX, m.beamEndY);
+      ctx.stroke();
+
+      // Bright inner core when focused
+      ctx.strokeStyle = `rgba(255, 250, 224, ${m.blocked ? 0.32 : 0.35 + f * 0.6})`;
+      ctx.lineWidth = outWidthCore;
+      ctx.beginPath();
+      ctx.moveTo(beamStartX, beamStartY);
+      ctx.lineTo(m.beamEndX, m.beamEndY);
+      ctx.stroke();
+
+      // Scatter glow when plume blocks beam
+      if (m.blocked) {
+        const sg = ctx.createRadialGradient(m.beamEndX, m.beamEndY, 4, m.beamEndX, m.beamEndY, 42);
+        sg.addColorStop(0, 'rgba(234, 244, 244, 0.72)');
+        sg.addColorStop(1, 'rgba(255, 211, 107, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.arc(m.beamEndX, m.beamEndY, 42, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawMirrors(ctx, sim, alpha, timeSec) {
+    const frames = this.assets.mirrorFrames;
+    const minDeg = SHARED_PHYSICS.mirrorMinAngleDeg;
+    const maxDeg = SHARED_PHYSICS.mirrorMaxAngleDeg;
+
+    for (let i = 0; i < sim.mirrors.length; i++) {
+      const m = sim.mirrors[i];
+      const interpDeg = m.prevAngleDeg + (m.angleDeg - m.prevAngleDeg) * alpha;
+      const isActive = i === sim.activeMirrorIndex;
+
+      ctx.save();
+      ctx.translate(m.x, m.y);
+
+      // Active mirror reticle ring in Level 2
+      if (sim.mirrors.length > 1 && isActive) {
+        ctx.save();
+        const pulse = 1 + Math.sin(timeSec * 6) * 0.05;
+        ctx.strokeStyle = PALETTE.safe;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([10, 6]);
+        ctx.beginPath();
+        ctx.arc(0, 6, 76 * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      if (frames && frames.length === 5) {
+        const norm = clamp((interpDeg - minDeg) / (maxDeg - minDeg), 0, 1);
+        const frameIdx = clamp(Math.round(norm * (frames.length - 1)), 0, frames.length - 1);
+        const sprite = frames[frameIdx];
+
+        // Subtle continuous micro-tilt so 5-frame sprite feels silky smooth
+        const frameCenterNorm = frameIdx / (frames.length - 1);
+        const microTiltRad = (norm - frameCenterNorm) * 0.14;
+
+        ctx.save();
+        if (m.facing < 0) ctx.scale(-1, 1);
+        const drawH = 196;
+        const drawW = (sprite.width / sprite.height) * drawH;
+        ctx.rotate(microTiltRad);
+        ctx.drawImage(sprite, -drawW * 0.5, -drawH * 0.56, drawW, drawH);
+        ctx.restore();
+      } else {
+        // Clean placeholder mirror if sprite failed to load
+        ctx.fillStyle = PALETTE.brassDark;
+        ctx.strokeStyle = PALETTE.outline;
+        ctx.lineWidth = 2;
+        ctx.fillRect(-10, 0, 20, 90);
+        ctx.strokeRect(-10, 0, 20, 90);
+
+        ctx.save();
+        ctx.rotate((interpDeg * Math.PI) / 180);
+        ctx.fillStyle = PALETTE.brass;
+        ctx.beginPath();
+        ctx.ellipse(0, -16, 48, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.steam;
+        ctx.beginPath();
+        ctx.ellipse(0, -20, 38, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Focus indicator pill near mirror base
+      if (m.beamFocus > SHARED_PHYSICS.focusThreshold && !m.blocked) {
+        ctx.fillStyle = PALETTE.sunbeam;
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath();
+        ctx.arc(0, 74, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+  }
+
+  _drawEruptions(ctx, sim) {
+    const frames = this.assets.steamFrames;
+    for (let i = 0; i < sim.geysers.length; i++) {
+      const g = sim.geysers[i];
+      if (g.plumeHeight <= 4) continue;
+
+      if (frames && frames.length === 6) {
+        const idx = clamp(Math.floor(g.animProgress * (frames.length - 0.01)), 0, frames.length - 1);
+        const sprite = frames[idx];
+        const drawH = g.plumeHeight * 1.15;
+        const drawW = Math.max(g.plumeWidth * 1.25, (sprite.width / sprite.height) * drawH);
+        ctx.save();
+        ctx.globalAlpha = g.state === 'retracting' ? g.animProgress : 0.94;
+        ctx.drawImage(sprite, g.x - drawW * 0.5, g.groundY - drawH + 14, drawW, drawH);
+        ctx.restore();
+      } else {
+        // Placeholder steam column
+        ctx.save();
+        ctx.fillStyle = PALETTE.steam;
+        ctx.globalAlpha = 0.82;
+        ctx.fillRect(
+          g.x - g.plumeWidth * 0.5,
+          g.groundY - g.plumeHeight,
+          g.plumeWidth,
+          g.plumeHeight,
+        );
+        ctx.restore();
+      }
+    }
+  }
+}

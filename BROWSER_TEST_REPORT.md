@@ -1,0 +1,97 @@
+# Browser Test Report — Geyser Catoptric
+
+**Date:** 2026-12-21 / 2026-12-22
+**Target URL:** `http://127.0.0.1:4173` (local Node static HTTP server)
+**Browser:** Built-in Chromium webview (`browser` subagent) + host-verified screenshot inspection
+
+---
+
+## Pre-Browser Fixes Applied During Verification
+Before launching the browser check, Node regression testing and direct visual inspection of all 11 PNG assets uncovered four real issues that were fixed and re-tested:
+
+1. **Level tuning extraction**: Moved every level layout & tuning number into [src/levels.js](file:///c:/Users/SRI/Desktop/geyser-catoptric/src/levels.js) and re-exported from [src/config.js](file:///c:/Users/SRI/Desktop/geyser-catoptric/src/config.js).
+2. **Level 2 balance**: Original Level 2 tuning failed the headless winnability check (`outcome = null` after 30s with active venting) because fog penalty + high focus heat stalled charging. Rebalanced Level 2 in `src/levels.js`; re-verified with eruptions active (`L1_win_s=14.8`, `L2_win_s=20.1`).
+3. **Two-state sprite sheets**: `solar receiver.png` (`2000×1500`) and `steam vent.png` (`2816×1408`) are both 2-state side-by-side sheets (idle left, active right). Measured exact bounding boxes and updated `SPRITE_RECTS`, `src/assets.js`, and `src/renderer.js` so single sprites render and blend/swap cleanly.
+4. **Background sparkle watermarks**: Both `level 1 background.png` and `level 2 background.png` contained a bottom-right sparkle watermark. Cropped `0.925` of width/height anchored top-left during offscreen caching in `src/assets.js`.
+
+---
+
+## Test Results Table
+
+| # | Test Performed | Expected Result | Actual Result | Status |
+|---|---|---|---|---|
+| 1 | Load `http://127.0.0.1:4173` & wait 3s for assets | All HTML, JS modules, and PNG assets return `200 OK`; 0 console errors | 24/24 requests returned `200 OK` (1 HTML, 12 JS under `/src/`, 11 PNG under `/assets/`); 0 console errors/warnings | **PASS** |
+| 2 | Main Menu visual check | Title `"GEYSER CATOPTRIC"`, Level 1 & 2 buttons, control legend, clean backdrop, no watermark | All elements rendered cleanly with zero corner sparkle watermark | **PASS** |
+| 3 | Level 1 initial visual & sprite audit | Clean pressure gauge (no white box), single receiver, single vent valve, single mirror, tutorial hint, no magenta artifacts or watermarks | Exterior flood-fill white-keying removed white background cleanly with needle centered; single tower, single valve, single tripod dish; zero magenta fringes or watermarks | **PASS** |
+| 4 | Mouse aiming & receiver charging (Level 1) | Moving cursor toward `(1020, 390)` aims beam onto receiver; charge % and PSI increase | Reflected beam tracked receiver; charge climbed `0% → 45%`, PSI rose `21% → 56%`, tutorial hint updated to `"Focused! Hold steady to charge receiver — watch your pressure"` | **PASS** |
+| 5 | Keyboard override (`KeyA`) | Holding `KeyA` tilts beam away, overriding stationary mouse | Beam tilted upward/away from receiver cleanly while mouse remained stationary | **PASS** |
+| 6 | Steam venting (`Space`) | Pressure drops, `FOG %` indicator appears, vent valve swaps to steaming sprite | PSI dropped `56% → 50%`, `FOG` meter appeared (`8% → 16%`), vent sprite swapped to steaming valve with steam burst | **PASS** |
+| 7 | Geyser warning telegraph & eruption plume | Ground glow telegraph appears `1.5s` before eruption; tall steam plume rises and blocks beam | Orange-red warning glow & dashed lane box appeared at `00:10`, followed by vertical white steam plume blocking reflected beam with impact scatter glow | **PASS** |
+| 8 | Pause (`KeyP`) | `"PAUSED"` overlay appears and game timer freezes | Overlay rendered (`RESUME (P)`, `RESTART (R)`, `MAIN MENU`); timer remained frozen at `00:12` across 1.5s | **PASS** |
+| 9 | Restart (`KeyR`) | Timer and receiver charge reset to `00:00` / `0%` | Level reset cleanly to `00:00` and `0%` | **PASS** |
+| 10 | Mute toggle (`KeyM`) | Top-right HUD button toggles `SFX` ↔ `OFF` with zero console errors | Toggled `SFX → OFF → SFX` cleanly with zero errors | **PASS** |
+| 11 | Level 2 layout & mirror switching (`KeyE`/`KeyQ`) | 2 mirrors, 2 receivers, 2 charge bars, 2 vents, active reticle shifts between Mirror 1 & Mirror 2 | Confirmed in host-verified screenshot `final_step_78.png` and subagent steps: both mirrors, both receivers, both charge bars, cyan dashed active reticle, `"MIRROR 1 (Q/E)"` ↔ `"MIRROR 2 (Q/E)"` badge | **PASS** |
+
+---
+
+## Asset Inspection Summary (All 11 PNGs)
+
+| Asset | Dimensions | Format | White Bg | Magenta Artifacts | Watermark | Crop / Status |
+|---|---|---|---|---|---|---|
+| `level 1 background.png` | `2688×1512` | RGBA | No | No | Yes (bottom-right) | Cropped (`0.925×`) — **clean** |
+| `level 2 background.png` | `2688×1512` | RGBA | No | No | Yes (bottom-right) | Cropped (`0.925×`) — **clean** |
+| `mirror.png` | `2048×2048` | RGBA | No | Tiny rim speck | No | Unused fallback reference |
+| `mirror animation.png` | `2400×1029` | RGBA | No | No | Yes (bottom-right) | 5 measured frames (`y: 110..958`) — **clean** |
+| `pressure gauge.png` | `1920×1080` | 24bpp RGB | Yes (solid) | No | No | Exterior flood-fill white-keyed + sliced — **clean** |
+| `solar receiver.png` | `2000×1500` | RGBA | No | No | No | 2-state slice (idle left / charged right) — **clean** |
+| `steam eruption.png` | `2400×800` | RGBA | No | Yes (frames 5–6) | No | 6 measured frames + magenta despill — **clean** |
+| `steam vent.png` | `2816×1408` | RGBA | No | No | No | 2-state slice (closed left / venting right) — **clean** |
+| `sunbeam.png` | `2304×1728` | RGBA | No | Faint corner | Yes (bottom-right) | Cached; dynamic beams rendered procedurally |
+| `UI icons.png` | `2496×1664` | RGBA | No | No | Yes (bottom-right) | 3×2 measured grid — **clean** |
+| `warning telegraph.png` | `4096×1024` | RGBA | No | Yes (rim glow) | Yes (bottom-right) | Cropped + magenta-to-orange despill — **clean** |
+
+---
+
+## Issues Discovered & Recommended Fixes
+
+### Minor Visual Polish (Non-Blocking)
+1. **Receiver charge ring vertical offset** (observed in `final_step_78.png`): The dark circular charge arc around each solar receiver is slightly centered on the lower brass collar rather than squarely framing the octagonal crystal glass. Adjusting the arc vertical offset in `src/renderer.js` (`r.y - 4` to `r.y + 4`) or reducing its radius slightly will tighten the alignment.
+2. **Untested end-state overlays in browser**: Full **Win** (`100%` charge) and **Lose** (`100%` PSI / redline timeout) overlays were verified in headless Node tests (`ALL_MILESTONE_1_TESTS_PASSED` and `REGRESSION_TESTS_PASSED`) but were **not** triggered to completion inside the Chromium webview because headless `requestAnimationFrame` ran at ~4–5 FPS with clamped `dt`. Recommend a quick manual playthrough in a normal desktop browser to verify the visual feel of Win/Lose overlays and Web Audio SFX volume levels.
+3. **Web Audio audible playback**: Audio engine initializes lazily with zero console errors and mute toggle works (`SFX` ↔ `OFF`), but audible sound output cannot be heard by headless automation and should be confirmed manually by the user.
+
+---
+
+## Final Polish & Verification Pass (2026-12-22)
+
+### Changes Applied
+1. **Receiver charge arc alignment** (`src/renderer.js`): Nudged the circular charge ring up (`arcCy = r.y - 14`, `arcRadius = r.radius - 2`, `lineWidth = 5`) so it squarely frames the crystal glass panel instead of hanging over the lower stone base.
+2. **Eruption hit-stop** (`src/main.js`): Added a brief `60 ms` (`hitStopTimer = 0.06`) impact freeze on eruption bursts while keeping particles and camera shake responsive for punchier game feel. Resets cleanly on restart.
+
+### Final Automated Regression Suite (Node v24.19.0) — PASS
+- `node --check` passed on all 12 JS modules (`src/levels.js`, `config.js`, `stateMachine.js`, `input.js`, `physics.js`, `simulation.js`, `assets.js`, `audio.js`, `particles.js`, `renderer.js`, `hud.js`, `main.js`).
+- **GitHub Pages relative-path audit**: PASS — zero leading `/assets/`, zero Windows absolute paths, zero `assests` typos, all 11 PNG files exist under relative `assets/...`.
+- **FSM transition checks**: PASS (`menu → paused` rejected, `won → paused` rejected, restarts allowed).
+- **Ray-vs-AABB & focus/fog checks**: PASS (4 px wall occlusion, blocked beam = 0 focus, full fog < `0.6`).
+- **Level 1 complete WIN sequence** (with eruptions): **PASS** (`14.8 s`, receiver reached `100%`).
+- **Level 1 complete LOSS sequence** (no venting): **PASS** (`9.6 s`, `pressure_max`).
+- **Level 2 complete WIN sequence** (both receivers + alternating eruptions): **PASS** (`20.1 s`, both receivers reached `100%`).
+- **Level 2 complete LOSS sequence** (no venting): **PASS** (`10.0 s`).
+- **Full restart state reset**: **PASS** (`outcome`, `lossReason`, `elapsedTime`, `pressure`, `ventFog`, `redlineTimer`, both receivers, `activeMirrorIndex`, and both geyser states all reset cleanly).
+- **Performance benchmark**: `600` ticks of Level 2 completed in **`6.30 ms`** (`0.0105 ms/tick`).
+
+### Git Status
+- `NOT_A_GIT_REPO` (no `.git` directory present in `c:\Users\SRI\Desktop\geyser-catoptric`).
+
+---
+
+## Remaining Known Issues / Manual Desktop Checks
+1. **Live Web Audio loudness & SFX balance**: Audio engine initializes lazily with zero console errors and mute toggle (`M` / HUD `SFX ↔ OFF`) works in Chromium, but subjective volume comfort/balance of `tilt`, `vent`, `warning`, `eruption`, `win`, and `lose` SFX requires listening on your desktop speakers/headphones.
+2. **Win/Lose overlay visual inspection in desktop browser**: End-state simulation logic passed for both Level 1 and Level 2 in headless Node tests, but full visual confirmation of the Win/Lose overlays and the updated charge ring alignment should be done during a quick manual desktop playthrough at `http://127.0.0.1:4173`.
+3. **Optional GitHub Pages deployment note**: The project is ready for static hosting (all relative paths, zero build step), though two things are worth noting before deploying:
+   - Total PNG asset size in `assets/` is ~26 MB (first load over slow connections relies on the loading progress bar).
+   - GitHub Pages must be served over HTTPS/HTTP (not `file://`) so ES modules and canvas `getImageData` chroma-keying work without CORS taint errors.
+
+---
+
+## Note on Server
+The local Node static server used for testing is running on `http://127.0.0.1:4173`. No deployment has been performed.
