@@ -215,7 +215,7 @@ export class GameRenderer {
         ctx.fill();
       }
 
-      // Receiver sprite (blends from idle dark crystal to charged glowing crystal)
+      // Receiver sprite (blends smoothly using real charge-driven visualGlow)
       if (this.assets.receiverIdle && this.assets.receiverCharged) {
         const sr = this.assets.receiverIdle;
         const drawH = 176;
@@ -223,7 +223,7 @@ export class GameRenderer {
         const rx = r.x - drawW * 0.5;
         const ry = r.y - drawH * 0.34;
         ctx.drawImage(this.assets.receiverIdle, rx, ry, drawW, drawH);
-        const glowAlpha = clamp(chargeNorm * 0.75 + (r.charging ? 0.35 : 0), 0, 1);
+        const glowAlpha = clamp(r.visualGlow !== undefined ? r.visualGlow : chargeNorm, 0, 1);
         if (glowAlpha > 0.02) {
           ctx.save();
           ctx.globalAlpha = glowAlpha;

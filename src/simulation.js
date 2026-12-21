@@ -75,6 +75,9 @@ export class GameSimulation {
       charge: 0,
       charging: false,
       beamFocus: 0,
+      visualGlow: 0,
+      milestoneStage: 0, // 0, 1 (25%), 2 (50%), 3 (75%), 4 (100%)
+      activationFlash: 0,
     }));
 
     this.geysers = this.config.geysers.map((g, idx) => ({
@@ -273,6 +276,10 @@ export class GameSimulation {
           r.charge = clamp(r.charge - cfg.chargeDecay * dt, 0, SHARED_PHYSICS.maxCharge);
         }
       }
+
+      // Smooth charge-dependent glow driven strictly by real gameplay charge & active focus
+      const glowTarget = clamp((r.charge / SHARED_PHYSICS.maxCharge) * 0.72 + (r.charging ? 0.28 * m.beamFocus : 0), 0, 1);
+      r.visualGlow += (glowTarget - r.visualGlow) * (1 - Math.exp(-8 * dt));
 
       if (r.charge < SHARED_PHYSICS.maxCharge) {
         allCharged = false;
