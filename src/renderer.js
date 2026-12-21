@@ -312,6 +312,34 @@ export class GameRenderer {
         ctx.fill();
         ctx.stroke();
       }
+      // Special 100% activation burst & golden crown aura (driven by real charge >= 100)
+      if (chargeNorm >= 1 || r.activationFlash > 0.02) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const burst = r.activationFlash;
+        const auraR = arcRadius + 18 + (1 - burst) * 28 + Math.sin(timeSec * 5) * 3;
+        ctx.strokeStyle = PALETTE.sunbeam;
+        ctx.globalAlpha = 0.45 + burst * 0.5;
+        ctx.lineWidth = 3 + burst * 4;
+        ctx.beginPath();
+        ctx.arc(r.x, arcCy, auraR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 8 rotating golden sun rays
+        ctx.translate(r.x, arcCy);
+        ctx.rotate(timeSec * 0.45);
+        ctx.globalAlpha = 0.25 + burst * 0.45;
+        ctx.lineWidth = 2.5;
+        for (let ray = 0; ray < 8; ray++) {
+          ctx.rotate(Math.PI * 0.25);
+          ctx.beginPath();
+          ctx.moveTo(arcRadius + 4, 0);
+          ctx.lineTo(arcRadius + 22 + burst * 16, 0);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       ctx.restore();
     }
   }
