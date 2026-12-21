@@ -432,6 +432,20 @@ export class GameRenderer {
         ctx.globalAlpha = 1;
       }
 
+      // Impact flare when focused sunlight strikes the receiver cleanly
+      if (!m.blocked && f > 0.55) {
+        const strength = (f - 0.55) / 0.45;
+        const flareR = 26 + strength * 30 + Math.sin(timeSec * 14 + i) * 4;
+        const ig = ctx.createRadialGradient(endX, endY, 2, endX, endY, flareR);
+        ig.addColorStop(0, `rgba(255, 252, 232, ${0.85 * strength})`);
+        ig.addColorStop(0.45, `rgba(255, 211, 107, ${0.42 * strength})`);
+        ig.addColorStop(1, 'rgba(255, 211, 107, 0)');
+        ctx.fillStyle = ig;
+        ctx.beginPath();
+        ctx.arc(endX, endY, flareR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       // Scatter glow when plume blocks beam
       if (m.blocked) {
         const sg = ctx.createRadialGradient(m.beamEndX, m.beamEndY, 4, m.beamEndX, m.beamEndY, 42);
