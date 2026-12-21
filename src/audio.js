@@ -197,6 +197,24 @@ export class AudioEngine {
     src.stop(now + 0.85);
   }
 
+  playMilestone(stage = 1) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const freqs = [440, 554.37, 659.25, 880];
+    const baseFreq = freqs[Math.min(freqs.length - 1, Math.max(0, stage - 1))];
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.03, now + 0.16);
+    gain.gain.setValueAtTime(0.065, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.3);
+  }
+
   playWin() {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;

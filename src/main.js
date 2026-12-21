@@ -118,6 +118,9 @@ function processSimEvents() {
       renderer.addShake(0.75);
       hitStopTimer = 0.06; // crisp 60ms eruption hit-stop
       particles.spawnSteamBurst(ev.x, ev.y, 22);
+    } else if (ev.type === 'milestone') {
+      audio.playMilestone(ev.stage);
+      particles.spawnSparkBurst(ev.x, ev.y, ev.stage === 4 ? 22 : 10, PALETTE.sunbeam);
     } else if (ev.type === 'win') {
       audio.playWin();
       for (const r of sim.receivers) {
