@@ -666,6 +666,21 @@ export class GameRenderer {
         ctx.restore();
       }
 
+      // Fogged mirror condensation haze when venting steam (visual cue explaining focus penalty)
+      if (sim.ventFog > 0.04) {
+        ctx.save();
+        const fogR = 54 + sim.ventFog * 26;
+        const fg = ctx.createRadialGradient(0, -14, 8, 0, -14, fogR);
+        fg.addColorStop(0, `rgba(234, 244, 244, ${sim.ventFog * 0.62})`);
+        fg.addColorStop(0.6, `rgba(234, 244, 244, ${sim.ventFog * 0.34})`);
+        fg.addColorStop(1, 'rgba(234, 244, 244, 0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(0, -14, fogR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
       // Focus indicator pill near mirror base
       if (m.beamFocus > SHARED_PHYSICS.focusThreshold && !m.blocked) {
         ctx.fillStyle = PALETTE.sunbeam;
