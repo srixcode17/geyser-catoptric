@@ -411,6 +411,27 @@ export class GameRenderer {
       ctx.lineTo(endX, endY);
       ctx.stroke();
 
+      // Subtle golden dust motes travelling along the reflected sunlight beam (zero allocations)
+      if (f > 0.2) {
+        const moteCount = m.blocked ? 4 : 7;
+        const dx = endX - beamStartX;
+        const dy = endY - beamStartY;
+        const nx = -dy / Math.max(1, Math.hypot(dx, dy));
+        const ny = dx / Math.max(1, Math.hypot(dx, dy));
+        ctx.fillStyle = PALETTE.sunbeam;
+        for (let k = 0; k < moteCount; k++) {
+          const t = (timeSec * (0.48 + k * 0.04) + k / moteCount + i * 0.23) % 1;
+          const sway = Math.sin(timeSec * 4 + k * 2.1) * (6 - f * 3);
+          const mx = beamStartX + dx * t + nx * sway;
+          const my = beamStartY + dy * t + ny * sway;
+          ctx.globalAlpha = (0.2 + f * 0.55) * Math.sin(t * Math.PI);
+          ctx.beginPath();
+          ctx.arc(mx, my, 1.8 + (k % 2) * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
       // Scatter glow when plume blocks beam
       if (m.blocked) {
         const sg = ctx.createRadialGradient(m.beamEndX, m.beamEndY, 4, m.beamEndX, m.beamEndY, 42);
