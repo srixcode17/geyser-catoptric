@@ -50,6 +50,11 @@ export class GameSimulation {
       atLimit: 0, // -1 min, 0 none, +1 max
       limitPulse: 0, // 0..1 visual stop feedback
       _prevAtLimit: 0,
+      selectionGlow: 0,
+      switchFlash: 0,
+      settleTime: 0,
+      settleAmp: 0,
+      _peakVel: 0,
       beamFocus: 0,
       rawAngleErrorDeg: 0,
       blocked: false,
@@ -89,6 +94,11 @@ export class GameSimulation {
       animProgress: 0,
       warningPulse: 0,
     }));
+
+    // Initialize active mirror highlight
+    if (this.mirrors.length > 0) {
+      this.mirrors[this.activeMirrorIndex].selectionGlow = 1;
+    }
 
     // Reusable event list (avoid allocations per step)
     this._events = [];
@@ -196,6 +206,10 @@ export class GameSimulation {
       // Keep mechanical pivot invariant
       m.pivotX = m.x;
       m.pivotY = m.y - 16;
+
+      // Smooth selection highlight transition (0..1)
+      const selTarget = i === this.activeMirrorIndex ? 1 : 0;
+      m.selectionGlow += (selTarget - m.selectionGlow) * (1 - Math.exp(-10 * dt));
 
       if (i === this.activeMirrorIndex && Math.abs(m.angularVelocityDeg) > 10) {
         this._events.push({

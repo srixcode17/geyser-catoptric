@@ -354,10 +354,12 @@ export class GameRenderer {
       ctx.translate(m.x, m.y);
 
       // Active mirror reticle & mechanical brass angle arc feedback
-      if (isActive) {
+      const selGlow = m.selectionGlow !== undefined ? m.selectionGlow : (isActive ? 1 : 0);
+      if (selGlow > 0.02) {
         ctx.save();
         if (sim.mirrors.length > 1) {
           const pulse = 1 + Math.sin(timeSec * 5) * 0.04;
+          ctx.globalAlpha = selGlow;
           ctx.strokeStyle = PALETTE.safe;
           ctx.lineWidth = 3;
           ctx.setLineDash([12, 8]);
@@ -368,6 +370,7 @@ export class GameRenderer {
         }
 
         // Subtle brass elevation arc & mechanical limit stops around pivot
+        ctx.globalAlpha = selGlow;
         const arcR = 92;
         const baseRad = m.facing >= 0 ? -0.42 : Math.PI + 0.42;
         const arcStart = baseRad + (minDeg * Math.PI) / 180;
@@ -412,6 +415,9 @@ export class GameRenderer {
 
         ctx.save();
         if (m.facing < 0) ctx.scale(-1, 1);
+        if (sim.mirrors.length > 1) {
+          ctx.globalAlpha = 0.8 + 0.2 * selGlow;
+        }
 
         // 1. Stationary tripod mount base (never tilts or shifts)
         ctx.save();
