@@ -266,6 +266,19 @@ export class GameRenderer {
         ctx.fill();
         ctx.restore();
       }
+      // Gentle pulsing ring halo while sunlight is actively charging the receiver
+      if (r.charging) {
+        const pulsePhase = (timeSec * 1.4 + i * 0.35) % 1;
+        ctx.save();
+        ctx.strokeStyle = PALETTE.sunbeam;
+        ctx.globalAlpha = (1 - pulsePhase) * 0.55;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(r.x, arcCy, arcRadius + 4 + pulsePhase * 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(10, 19, 22, 0.72)';
