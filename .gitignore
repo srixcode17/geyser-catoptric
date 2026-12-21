@@ -1,0 +1,25 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Logs / Temporary files
+*.log
+npm-debug.log*
+tmp/
+temp/
+*.tmp
+
+# Dependencies (none expected for zero-build game)
+node_modules/
+
+# Browser automation / test artifacts
+browser_sandbox/
+browser_evidence/
+screenshots/
+playwright-report/
+test-results/
