@@ -297,6 +297,21 @@ export class GameRenderer {
         -Math.PI * 0.5 + Math.PI * 2 * chargeNorm,
       );
       ctx.stroke();
+
+      // Distinct 25%, 50%, 75% charge stage markers along the receiver arc
+      const stageAngles = [0, Math.PI * 0.5, Math.PI];
+      for (let s = 0; s < stageAngles.length; s++) {
+        const reached = chargeNorm >= (s + 1) * 0.25;
+        const px = r.x + Math.cos(stageAngles[s]) * arcRadius;
+        const py = arcCy + Math.sin(stageAngles[s]) * arcRadius;
+        ctx.fillStyle = reached ? PALETTE.sunbeam : 'rgba(14, 31, 36, 0.9)';
+        ctx.strokeStyle = reached ? PALETTE.steam : PALETTE.glassBorder;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(px, py, reached ? 4.5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }

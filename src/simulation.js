@@ -277,6 +277,19 @@ export class GameSimulation {
         }
       }
 
+      // Track distinct charge milestone stages (25%, 50%, 75%, 100%)
+      const stage = r.charge >= 100 ? 4 : r.charge >= 75 ? 3 : r.charge >= 50 ? 2 : r.charge >= 25 ? 1 : 0;
+      if (stage > r.milestoneStage) {
+        r.milestoneStage = stage;
+        if (stage === 4) {
+          r.activationFlash = 1;
+        }
+        this._events.push({ type: 'milestone', receiverId: r.id, stage, x: r.x, y: r.y - 14 });
+      } else if (stage < r.milestoneStage) {
+        r.milestoneStage = stage;
+      }
+      r.activationFlash = Math.max(0, r.activationFlash - dt * 1.4);
+
       // Smooth charge-dependent glow driven strictly by real gameplay charge & active focus
       const glowTarget = clamp((r.charge / SHARED_PHYSICS.maxCharge) * 0.72 + (r.charging ? 0.28 * m.beamFocus : 0), 0, 1);
       r.visualGlow += (glowTarget - r.visualGlow) * (1 - Math.exp(-8 * dt));
