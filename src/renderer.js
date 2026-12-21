@@ -249,6 +249,23 @@ export class GameRenderer {
       // Diegetic circular charge arc framing the crystal glass panel
       const arcCy = r.y - 14;
       const arcRadius = r.radius - 2;
+
+      // Animated inner energy core inside the receiver crystal (driven by real charge value)
+      if (chargeNorm > 0.02 || r.charging) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const coreStrength = clamp(chargeNorm * 0.8 + (r.charging ? 0.35 : 0), 0, 1);
+        const coreR = 10 + chargeNorm * 16 + (r.charging ? Math.sin(timeSec * 8) * 2.5 : 0);
+        const coreGrad = ctx.createRadialGradient(r.x, arcCy, 2, r.x, arcCy, coreR);
+        coreGrad.addColorStop(0, `rgba(255, 250, 224, ${0.72 * coreStrength})`);
+        coreGrad.addColorStop(0.5, `rgba(63, 208, 201, ${0.42 * coreStrength})`);
+        coreGrad.addColorStop(1, 'rgba(255, 211, 107, 0)');
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(r.x, arcCy, coreR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.save();
       ctx.lineWidth = 5;
       ctx.strokeStyle = 'rgba(10, 19, 22, 0.72)';
