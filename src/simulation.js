@@ -189,6 +189,23 @@ export class GameSimulation {
       m.angleDeg = Math.abs(error) < 0.005 ? m.targetAngleDeg : nextAngle;
       m.angularVelocityDeg = dt > 0 ? (m.angleDeg - prev) / dt : 0;
 
+      // Visual-only mechanical settling tremor after rapid rotation stops (zero physics impact)
+      const absVel = Math.abs(m.angularVelocityDeg);
+      if (absVel > m._peakVel) {
+        m._peakVel = absVel;
+      }
+      if (absVel < 12 && m._peakVel > 32) {
+        m.settleAmp = Math.min(1, m._peakVel / 95);
+        m.settleTime = 0;
+        m._peakVel = 0;
+      } else if (absVel < 6) {
+        m._peakVel = Math.max(0, m._peakVel - dt * 120);
+      }
+      if (m.settleAmp > 0.002) {
+        m.settleTime += dt;
+        m.settleAmp = Math.max(0, m.settleAmp * Math.exp(-9.5 * dt));
+      }
+
       // Track mechanical limit contact & decay pulse
       if (m.angleDeg <= minDeg + 0.05) {
         m.atLimit = -1;

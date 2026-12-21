@@ -470,10 +470,11 @@ export class GameRenderer {
         const frameIdx = clamp(Math.round(norm * (frames.length - 1)), 0, frames.length - 1);
         const sprite = frames[frameIdx];
 
-        // Subtle mechanical idle breathing micro-shimmer (visual only, never changes physics angle)
+        // Subtle mechanical idle breathing + damped settling tremor (visual only, never changes physics angle)
         const frameCenterNorm = frameIdx / (frames.length - 1);
         const idleRad = Math.sin(timeSec * 1.9 + i * 2.1) * 0.008;
-        const microTiltRad = (norm - frameCenterNorm) * 0.16 + idleRad;
+        const settleRad = m.settleAmp > 0.002 ? Math.sin(m.settleTime * 42) * 0.032 * m.settleAmp : 0;
+        const microTiltRad = (norm - frameCenterNorm) * 0.16 + idleRad + settleRad;
         const drawH = 196;
         const drawW = (sprite.width / sprite.height) * drawH;
         const imgX = -drawW * 0.5;
