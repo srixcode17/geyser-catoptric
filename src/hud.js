@@ -340,14 +340,22 @@ export class GameHud {
     this._drawIconButton(ctx, 'restart', CANVAS_WIDTH - 112, by, 44, 44, this.assets.icons.restart, 'R');
     this._drawIconButton(ctx, 'pause', CANVAS_WIDTH - 60, by, 44, 44, this.assets.icons.pause, 'II');
 
-    // Active mirror indicator in Level 2
+    // Active mirror status indicator (Level 2: selection + live state; Level 1: subtle status)
     if (sim.mirrors.length > 1 && this.assets.icons.reticle) {
+      const m = sim.getActiveMirror();
+      const status = m.blocked
+        ? 'BLOCKED'
+        : (m.beamFocus > SHARED_PHYSICS.focusThreshold ? 'LOCKED' : 'AIMING');
+      const statusColor = m.blocked
+        ? PALETTE.danger
+        : (status === 'LOCKED' ? PALETTE.sunbeam : PALETTE.safe);
+
       const rx = 24;
       const ry = CANVAS_HEIGHT - 64;
-      drawRoundRect(ctx, rx, ry, 186, 42, 10);
+      drawRoundRect(ctx, rx, ry, 238, 42, 10);
       ctx.fillStyle = PALETTE.glass;
       ctx.fill();
-      ctx.strokeStyle = PALETTE.safe;
+      ctx.strokeStyle = statusColor;
       ctx.lineWidth = 1.5;
       ctx.stroke();
       ctx.drawImage(this.assets.icons.reticle, rx + 6, ry + 5, 32, 32);
@@ -355,7 +363,12 @@ export class GameHud {
       ctx.font = 'bold 12px system-ui, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`MIRROR ${sim.activeMirrorIndex + 1} (Q/E)`, rx + 46, ry + 21);
+      ctx.fillText(`M${sim.activeMirrorIndex + 1} · ${Math.round(m.angleDeg)}° (Q/E)`, rx + 44, ry + 21);
+
+      ctx.fillStyle = statusColor;
+      ctx.font = 'bold 10px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(status, rx + 226, ry + 21);
     }
 
     ctx.restore();
