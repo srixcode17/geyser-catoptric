@@ -36,6 +36,7 @@ let accumulator = 0;
 let totalTime = 0;
 let ventParticleTimer = 0;
 let hitStopTimer = 0;
+let transitionFade = 0;
 
 function startLevel(levelId) {
   audio.unlock();
@@ -44,6 +45,7 @@ function startLevel(levelId) {
   input.clearBuffers();
   renderer.shakeTrauma = 0;
   hitStopTimer = 0;
+  transitionFade = 1;
   audio.setVenting(false);
   fsm.transition(GAME_STATES.PLAYING);
 }
@@ -347,6 +349,16 @@ function frame(now) {
 
   renderer.render(ctx, sim, alpha, totalTime, pointerHint);
   hud.render(ctx, fsm.state, sim, audio.muted, alpha, totalTime);
+
+  // Smooth fade-in transition overlay on level start/switch
+  if (transitionFade > 0.01) {
+    transitionFade = Math.max(0, transitionFade - rawDt * 2.8);
+    ctx.save();
+    ctx.fillStyle = PALETTE.rockDeep;
+    ctx.globalAlpha = transitionFade * transitionFade;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.restore();
+  }
 
   requestAnimationFrame(frame);
 }
