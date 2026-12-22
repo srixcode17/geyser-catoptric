@@ -166,5 +166,17 @@ Before launching the browser check, Node regression testing and direct visual in
 
 ---
 
+## Steam Animation Fix — Removed Vertical Warning Rectangle (2026-12-23)
+
+- **Root cause**: `src/renderer.js` → `_drawGeyserBases()` drew a vertical dashed red preview box (`ctx.strokeRect(g.x - g.plumeWidth * 0.48, g.groundY - g.plumeMaxHeight * 0.72, ...)`) during the `1.5 s` `warning` state before each steam plume erupted. Additionally, `_drawEruptions()` had a solid `ctx.fillRect(...)` fallback column if `steamFrames` failed to load.
+- **Fix**:
+  - Replaced `ctx.strokeRect(...)` in `_drawGeyserBases()` with a soft elliptical thermal heat shimmer gradient + 3 organic rising pre-steam puffs (`ctx.arc(...)`).
+  - Replaced the `ctx.fillRect(...)` placeholder in `_drawEruptions()` with 7 overlapping tapered translucent steam cloud circles.
+  - Kept `src/simulation.js` (`g.plumeRect` physics AABB), beam occlusion, Level 3 `BOTH BEAMS STOP` rule, red stub rays, HUD feedback, and `LEFT → RIGHT → CENTRE` sequence completely untouched.
+- **Regression test result**: `REGRESSION_PASS | L1_win=14.8s | L2_win=20.1s | L3_win=23.4s | L2_600ticks=8.47ms | L3_600ticks=4.12ms | L3_seq=0->2->1 | milestones=1,2,3,4`.
+- **Browser visual verification**: **Not completed automatically** (Chrome remote debugging was unavailable in the previous check). Please hard-refresh (`Ctrl+Shift+R`) in your desktop browser at `http://127.0.0.1:4173` and verify Levels 1, 2, and 3 show soft rising warning vapor with zero vertical rectangle before eruptions.
+
+---
+
 ## Note on Server
 The local Node static server used for testing is running on `http://127.0.0.1:4173`. No deployment has been performed.

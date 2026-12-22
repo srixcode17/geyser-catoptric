@@ -52,3 +52,8 @@ All enhancements built on top of `286f2c0 feat: add smooth mechanical mirror rot
 - `d0b9c43` — **M3 & M4**: Wired `Q` (`+5°` prism rotation, no mirror switch) and `E` (mirror switch) in Level 3 (`src/main.js`, L1/L2 untouched), 3-button Main Menu & `getNextLevelId` progression (`FINAL CLEAR / GAME COMPLETE`), Prism status pill & active keycaps (`src/hud.js`), deep volcanic amber atmosphere & Canvas prism/split-beam visuals (`src/renderer.js`), and procedural prism SFX (`src/audio.js`).
 - **M5**: Expanded `tests/regression.mjs` with full Level 3 coverage, updated docs, and pushed to `origin/main`.
 
+## Bug Fix — Steam Warning Vertical Rectangle (2026-12-23)
+- Removed `ctx.strokeRect(...)` dashed vertical preview rectangle from `_drawGeyserBases()` in `src/renderer.js` and replaced it with soft organic thermal shimmer + rising pre-steam puffs.
+- Replaced solid `ctx.fillRect(...)` fallback column in `_drawEruptions()` with layered translucent steam circles.
+- Preserved all gameplay physics, collision AABBs, `BOTH BEAMS STOP` rule, and eruption timings. Verified with `node tests/regression.mjs`. (Uncommitted — awaiting manual browser visual check.)
+

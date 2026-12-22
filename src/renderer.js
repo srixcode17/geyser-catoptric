@@ -233,18 +233,28 @@ export class GameRenderer {
         ctx.fillStyle = glow;
         ctx.fillRect(g.x - 130, g.groundY - 120, 260, 140);
 
-        // Faint dashed plume lane preview
-        ctx.strokeStyle = PALETTE.danger;
-        ctx.globalAlpha = 0.28 + 0.35 * pulse;
-        ctx.lineWidth = 2;
-        ctx.setLineDash([8, 8]);
-        ctx.strokeRect(
-          g.x - g.plumeWidth * 0.48,
-          g.groundY - g.plumeMaxHeight * 0.72,
-          g.plumeWidth * 0.96,
-          g.plumeMaxHeight * 0.72,
-        );
-        ctx.setLineDash([]);
+        // Soft organic vertical thermal shimmer & pre-eruption steam mist (no rectangular outline)
+        const hazeH = g.plumeMaxHeight * 0.56;
+        const hazeGrad = ctx.createLinearGradient(g.x, g.groundY - 8, g.x, g.groundY - hazeH);
+        hazeGrad.addColorStop(0, `rgba(229, 72, 58, ${0.24 * pulse})`);
+        hazeGrad.addColorStop(0.35, `rgba(232, 197, 71, ${0.14 * pulse})`);
+        hazeGrad.addColorStop(1, 'rgba(234, 244, 244, 0)');
+        ctx.fillStyle = hazeGrad;
+        ctx.beginPath();
+        ctx.ellipse(g.x, g.groundY - hazeH * 0.35, g.plumeWidth * 0.38, hazeH * 0.48, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle rising tapered pre-steam puffs hinting the upcoming plume naturally
+        for (let w = 0; w < 3; w++) {
+          const wt = (timeSec * 1.6 + w * 0.33 + i * 0.2) % 1;
+          const wy = g.groundY - 18 - wt * (g.plumeMaxHeight * 0.42);
+          const wx = g.x + Math.sin(timeSec * 5 + w * 2.3) * (10 + wt * 14);
+          const wr = 14 + wt * 28;
+          ctx.fillStyle = `rgba(234, 244, 244, ${(1 - wt) * 0.22 * pulse})`;
+          ctx.beginPath();
+          ctx.arc(wx, wy, wr, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       } else if (g.state === 'calm' && Number.isFinite(g.cycleTimer) && g.cycleTimer < 3.0) {
         // Very subtle pre-rumble shimmer
@@ -993,16 +1003,19 @@ export class GameRenderer {
         ctx.drawImage(sprite, g.x - drawW * 0.5, g.groundY - drawH + 14, drawW, drawH);
         ctx.restore();
       } else {
-        // Placeholder steam column
+        // Organic cloud fallback if steam sprite strip is unavailable (no rectangular block)
         ctx.save();
-        ctx.fillStyle = PALETTE.steam;
-        ctx.globalAlpha = 0.82;
-        ctx.fillRect(
-          g.x - g.plumeWidth * 0.5,
-          g.groundY - g.plumeHeight,
-          g.plumeWidth,
-          g.plumeHeight,
-        );
+        ctx.globalAlpha = g.state === 'retracting' ? g.animProgress * 0.75 : 0.78;
+        const puffs = 7;
+        for (let p = 0; p < puffs; p++) {
+          const t = p / (puffs - 1);
+          const py = g.groundY - t * g.plumeHeight;
+          const pr = (g.plumeWidth * 0.28) + t * (g.plumeWidth * 0.24);
+          ctx.fillStyle = PALETTE.steam;
+          ctx.beginPath();
+          ctx.arc(g.x + Math.sin(p * 1.9) * 10, py, pr, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
