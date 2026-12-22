@@ -36,12 +36,16 @@ export class GameHud {
     this.transitionAlpha = 0;
     this.hoveredButton = null;
     this._lastHudTime = null;
+    this.overlayFade = 0;
+    this._lastOverlayState = null;
   }
 
   resetVisuals(pressure = 18) {
     this.displayPressure = pressure;
     this.displayCharges = [0, 0];
     this.overlayAlpha = 0;
+    this.overlayFade = 0;
+    this._lastOverlayState = null;
   }
 
   hitTest(x, y) {
@@ -70,6 +74,12 @@ export class GameHud {
     if (sim.config.tutorialsEnabled && state === GAME_STATES.PLAYING) {
       this._renderTutorialHints(ctx, sim);
     }
+
+    if (state !== this._lastOverlayState) {
+      this._lastOverlayState = state;
+      this.overlayFade = 0;
+    }
+    this.overlayFade = Math.min(1, this.overlayFade + 0.08);
 
     if (state === GAME_STATES.PAUSED) {
       this._renderPausedOverlay(ctx, sim);
@@ -536,9 +546,13 @@ export class GameHud {
   }
 
   _renderWonOverlay(ctx, sim) {
+    const t = this.overlayFade;
+    const ease = 1 - Math.pow(1 - t, 3);
     ctx.save();
+    ctx.globalAlpha = ease;
     ctx.fillStyle = 'rgba(9, 20, 24, 0.58)';
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.translate(0, (1 - ease) * 18);
 
     const pw = 460;
     const ph = 310;
@@ -562,9 +576,9 @@ export class GameHud {
     ctx.fillText('SOLAR HARVEST COMPLETE', CANVAS_WIDTH * 0.5, py + 112);
 
     ctx.fillStyle = PALETTE.steam;
-    ctx.font = '600 16px system-ui, sans-serif';
+    ctx.font = '600 15px system-ui, sans-serif';
     ctx.fillText(
-      `${sim.config.shortName} cleared in ${formatTime(sim.elapsedTime)}  ·  Press R to restart`,
+      `${sim.config.shortName} · ${formatTime(sim.elapsedTime)} · Final PSI ${Math.round(sim.pressure)}%  ·  R to restart`,
       CANVAS_WIDTH * 0.5,
       py + 152,
     );
@@ -582,9 +596,13 @@ export class GameHud {
   }
 
   _renderLostOverlay(ctx, sim) {
+    const t = this.overlayFade;
+    const ease = 1 - Math.pow(1 - t, 3);
     ctx.save();
+    ctx.globalAlpha = ease;
     ctx.fillStyle = 'rgba(30, 8, 6, 0.62)';
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.translate(0, (1 - ease) * 18);
 
     const pw = 460;
     const ph = 290;
