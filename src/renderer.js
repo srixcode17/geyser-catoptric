@@ -58,6 +58,12 @@ export class GameRenderer {
     // 5. Dynamic sunbeams (incoming ray -> mirror -> reflected clipped ray)
     this._drawBeams(ctx, sim, alpha, timeSec);
 
+    // 5a. Optical prism & split outgoing beams (Level 3 only)
+    if (sim.prism) {
+      this._drawPrismBeams(ctx, sim, timeSec);
+      this._drawPrism(ctx, sim, alpha, timeSec);
+    }
+
     // 5b. Subtle mouse aiming direction guide when actively aiming by cursor
     if (pointerHint && pointerHint.active) {
       this._drawAimGuide(ctx, sim, pointerHint);
@@ -123,6 +129,18 @@ export class GameRenderer {
   }
 
   _drawAtmosphere(ctx, sim, timeSec) {
+    // Deep volcanic amber / dusk grading for Level 3 (The Prismatic Caldera)
+    if (sim.config.atmosphereTheme === 'volcanic_amber') {
+      ctx.save();
+      const dusk = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+      dusk.addColorStop(0, 'rgba(90, 28, 12, 0.36)');
+      dusk.addColorStop(0.55, 'rgba(138, 59, 36, 0.22)');
+      dusk.addColorStop(1, 'rgba(18, 12, 16, 0.45)');
+      ctx.fillStyle = dusk;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.restore();
+    }
+
     // Gentle sun glow at top corners corresponding to each mirror's incoming light
     for (let i = 0; i < sim.mirrors.length; i++) {
       const m = sim.mirrors[i];
@@ -518,6 +536,201 @@ export class GameRenderer {
         }
       }
     }
+
+    ctx.restore();
+  }
+
+  _drawPrismBeams(ctx, sim, timeSec) {
+    const p = sim.prism;
+    if (!p || !p.active) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let i = 0; i < p.outputs.length; i++) {
+      const out = p.outputs[i];
+      if (p.blocked) {
+        // Show short flickering obstructed stub so players see steam stopped BOTH outputs
+        const stubLen = 34 + Math.sin(timeSec * 20 + i) * 5;
+        const sx = p.x + out.dirX * stubLen;
+        const sy = p.y + out.dirY * stubLen;
+        ctx.strokeStyle = 'rgba(229, 72, 58, 0.55)';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(sx, sy);
+        ctx.stroke();
+        continue;
+      }
+
+      const f = out.focus;
+      const locked = f > SHARED_PHYSICS.focusThreshold;
+      const outerW = 14 + (1 - f) * 18;
+      const coreW = locked ? 8 : 4 + f * 4;
+      const tint = i === 0 ? '63, 208, 201' : '255, 211, 107'; // prismatic cyan & sunbeam gold split!
+
+      const grad = ctx.createLinearGradient(p.x, p.y, out.endX, out.endY);
+      grad.addColorStop(0, `rgba(${tint}, ${0.55 + f * 0.35})`);
+      grad.addColorStop(0.75, `rgba(255, 211, 107, ${0.28 + f * 0.42})`);
+      grad.addColorStop(1, `rgba(${tint}, 0.12)`);
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = outerW;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(out.endX, out.endY);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 252, 232, ${0.38 + f * 0.58})`;
+      ctx.lineWidth = coreW;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(out.endX, out.endY);
+      ctx.stroke();
+
+      // Golden motes along split beams
+      const dx = out.endX - p.x;
+      const dy = out.endY - p.y;
+      ctx.fillStyle = PALETTE.sunbeam;
+      for (let k = 0; k < 4; k++) {
+        const t = (timeSec * (0.55 + k * 0.05) + k * 0.25 + i * 0.18) % 1;
+        ctx.globalAlpha = (0.25 + f * 0.55) * Math.sin(t * Math.PI);
+        ctx.beginPath();
+        ctx.arc(p.x + dx * t, p.y + dy * t, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      if (locked) {
+        const r = 24 + Math.sin(timeSec * 14 + i) * 4;
+        const ig = ctx.createRadialGradient(out.endX, out.endY, 2, out.endX, out.endY, r);
+        ig.addColorStop(0, 'rgba(255, 252, 232, 0.85)');
+        ig.addColorStop(0.5, `rgba(${tint}, 0.45)`);
+        ig.addColorStop(1, 'rgba(255, 211, 107, 0)');
+        ctx.fillStyle = ig;
+        ctx.beginPath();
+        ctx.arc(out.endX, out.endY, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _drawPrism(ctx, sim, alpha, timeSec) {
+    const p = sim.prism;
+    if (!p) return;
+
+    let delta = p.angleDeg - p.prevAngleDeg;
+    while (delta > 180) delta -= 360;
+    while (delta < -180) delta += 360;
+    const interpDeg = p.prevAngleDeg + delta * alpha;
+    const rotRad = (interpDeg * Math.PI) / 180;
+
+    ctx.save();
+    ctx.translate(p.x, p.y);
+
+    // Pedestal brass mounting base (stationary)
+    ctx.fillStyle = PALETTE.brassDark;
+    ctx.strokeStyle = PALETTE.outline;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-24, 58);
+    ctx.lineTo(-14, 18);
+    ctx.lineTo(14, 18);
+    ctx.lineTo(24, 58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = PALETTE.brass;
+    ctx.fillRect(-30, 56, 60, 10);
+    ctx.strokeRect(-30, 56, 60, 10);
+
+    // Activation / obstruction outer aura
+    if (p.blocked) {
+      const pulse = 0.65 + 0.35 * Math.sin(timeSec * 14);
+      ctx.strokeStyle = PALETTE.danger;
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = pulse;
+      ctx.beginPath();
+      ctx.arc(0, 0, p.radius + 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (p.active) {
+      const glowR = p.radius + 26 + p.activationFlash * 18 + Math.sin(timeSec * 6) * 4;
+      const g = ctx.createRadialGradient(0, 0, 8, 0, 0, glowR);
+      g.addColorStop(0, p.aligned ? 'rgba(255, 232, 148, 0.72)' : 'rgba(63, 208, 201, 0.55)');
+      g.addColorStop(1, 'rgba(63, 208, 201, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rotating brass ring & optical crystal triangle prism
+    ctx.save();
+    ctx.rotate(rotRad);
+
+    // Brass collar ring
+    ctx.strokeStyle = p.blocked ? PALETTE.danger : (p.aligned ? PALETTE.sunbeam : PALETTE.brassLight);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius + 4, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotation indicator notch (top of ring)
+    ctx.fillStyle = PALETTE.sunbeam;
+    ctx.beginPath();
+    ctx.arc(0, -(p.radius + 4), 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Triangular optical glass prism
+    ctx.fillStyle = p.blocked
+      ? 'rgba(229, 72, 58, 0.45)'
+      : (p.active ? 'rgba(130, 235, 235, 0.62)' : 'rgba(90, 145, 160, 0.45)');
+    ctx.strokeStyle = p.aligned ? PALETTE.sunbeam : PALETTE.steam;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = -Math.PI * 0.5 + (k * Math.PI * 2) / 3;
+      const vx = Math.cos(a) * p.radius;
+      const vy = Math.sin(a) * p.radius;
+      if (k === 0) ctx.moveTo(vx, vy);
+      else ctx.lineTo(vx, vy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner specular highlight facet
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -p.radius * 0.7);
+    ctx.lineTo(p.radius * 0.35, p.radius * 0.25);
+    ctx.lineTo(-p.radius * 0.35, p.radius * 0.25);
+    ctx.closePath();
+    ctx.stroke();
+
+    ctx.restore();
+
+    // Compact angle readout pill directly beneath prism mount
+    ctx.fillStyle = p.blocked ? 'rgba(120, 22, 18, 0.9)' : 'rgba(10, 19, 22, 0.82)';
+    ctx.strokeStyle = p.blocked ? PALETTE.danger : (p.aligned ? PALETTE.sunbeam : PALETTE.glassBorder);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-28, 70, 56, 18, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = p.blocked ? '#FFD3CE' : (p.aligned ? PALETTE.sunbeam : PALETTE.steam);
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const d = Math.round(interpDeg);
+    ctx.fillText(`${d >= 0 ? '+' : ''}${d}°`, 0, 79);
 
     ctx.restore();
   }

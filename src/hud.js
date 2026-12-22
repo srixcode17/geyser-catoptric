@@ -1,6 +1,6 @@
 // Brass & dark-glass HUD renderer + interactive overlay buttons (menu, paused, won, lost).
 
-import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, SHARED_PHYSICS } from './config.js';
+import { CANVAS_WIDTH, CANVAS_HEIGHT, PALETTE, SHARED_PHYSICS, getNextLevelId } from './config.js';
 import { GAME_STATES } from './stateMachine.js';
 import { clamp } from './physics.js';
 
@@ -354,7 +354,7 @@ export class GameHud {
     this._drawIconButton(ctx, 'restart', CANVAS_WIDTH - 112, by, 44, 44, this.assets.icons.restart, 'R');
     this._drawIconButton(ctx, 'pause', CANVAS_WIDTH - 60, by, 44, 44, this.assets.icons.pause, 'II');
 
-    // Active mirror status indicator (Level 2: selection + live state; Level 1: subtle status)
+    // Active mirror status indicator (Level 2 & Level 3)
     if (sim.mirrors.length > 1 && this.assets.icons.reticle) {
       const m = sim.getActiveMirror();
       const status = m.blocked
@@ -366,6 +366,7 @@ export class GameHud {
 
       const rx = 24;
       const ry = CANVAS_HEIGHT - 64;
+      const switchHint = sim.prism ? '(E)' : '(Q/E)';
       drawRoundRect(ctx, rx, ry, 238, 42, 10);
       ctx.fillStyle = PALETTE.glass;
       ctx.fill();
@@ -377,12 +378,50 @@ export class GameHud {
       ctx.font = 'bold 12px system-ui, sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`M${sim.activeMirrorIndex + 1} · ${Math.round(m.angleDeg)}° (Q/E)`, rx + 44, ry + 21);
+      ctx.fillText(`M${sim.activeMirrorIndex + 1} · ${Math.round(m.angleDeg)}° ${switchHint}`, rx + 44, ry + 21);
 
       ctx.fillStyle = statusColor;
       ctx.font = 'bold 10px system-ui, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillText(status, rx + 226, ry + 21);
+    }
+
+    // Level 3 Optical Prism status pill (angle, alignment, steam obstruction warning)
+    if (sim.prism) {
+      const p = sim.prism;
+      const px = CANVAS_WIDTH * 0.5 - 150;
+      const py = CANVAS_HEIGHT - 64;
+      let pStatus = 'INACTIVE';
+      let pColor = PALETTE.glassBorder;
+      if (p.blocked) {
+        pStatus = 'STEAM BLOCKED';
+        pColor = PALETTE.danger;
+      } else if (p.aligned) {
+        pStatus = 'SPLIT LOCKED';
+        pColor = PALETTE.sunbeam;
+      } else if (p.active) {
+        pStatus = 'ROTATE (Q)';
+        pColor = PALETTE.safe;
+      }
+
+      drawRoundRect(ctx, px, py, 300, 42, 10);
+      ctx.fillStyle = p.blocked ? 'rgba(110, 20, 16, 0.88)' : PALETTE.glass;
+      ctx.fill();
+      ctx.strokeStyle = pColor;
+      ctx.lineWidth = p.blocked ? 2 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PALETTE.steam;
+      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const dispDeg = Math.round(p.angleDeg);
+      ctx.fillText(`PRISM ${dispDeg >= 0 ? '+' : ''}${dispDeg}° (Q +5°)`, px + 14, py + 21);
+
+      ctx.fillStyle = p.blocked ? '#FFD3CE' : pColor;
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(pStatus, px + 286, py + 21);
     }
 
     ctx.restore();
@@ -408,14 +447,22 @@ export class GameHud {
   }
 
   _renderActiveKeys(ctx, keys) {
-    const baseX = CANVAS_WIDTH - 190;
+    const caps = keys.isPrismLevel
+      ? [
+          { label: 'Q', w: 28, on: keys.prism },
+          { label: 'E', w: 28, on: false },
+          { label: 'A', w: 28, on: keys.left },
+          { label: 'D', w: 28, on: keys.right },
+          { label: 'SPACE', w: 68, on: keys.vent },
+        ]
+      : [
+          { label: 'A', w: 28, on: keys.left },
+          { label: 'D', w: 28, on: keys.right },
+          { label: 'SPACE', w: 68, on: keys.vent },
+        ];
+    const totalW = caps.reduce((acc, c) => acc + c.w + 8, -8);
+    let x = CANVAS_WIDTH - 24 - totalW;
     const baseY = CANVAS_HEIGHT - 54;
-    const caps = [
-      { label: 'A', w: 28, on: keys.left },
-      { label: 'D', w: 28, on: keys.right },
-      { label: 'SPACE', w: 68, on: keys.vent },
-    ];
-    let x = baseX;
     ctx.save();
     for (const c of caps) {
       drawRoundRect(ctx, x, baseY, c.w, 28, 6);
@@ -467,9 +514,9 @@ export class GameHud {
     ctx.fillStyle = 'rgba(9, 20, 24, 0.62)';
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    // Center dark-glass brass panel
-    const pw = 560;
-    const ph = 390;
+    // Center dark-glass brass panel (sized comfortably for 3 level buttons)
+    const pw = 660;
+    const ph = 400;
     const px = (CANVAS_WIDTH - pw) * 0.5;
     const py = (CANVAS_HEIGHT - ph) * 0.5;
     drawRoundRect(ctx, px, py, pw, ph, 16);
@@ -494,14 +541,14 @@ export class GameHud {
       py + 122,
     );
 
-    // Buttons
+    // 3 Level buttons
     const pulse = 1 + Math.sin(timeSec * 3.5) * 0.012;
     this._drawMenuButton(
       ctx,
       'play_l1',
-      CANVAS_WIDTH * 0.5 - 210,
-      py + 170,
-      200,
+      CANVAS_WIDTH * 0.5 - 294,
+      py + 172,
+      184,
       58,
       'PLAY LEVEL 1',
       true,
@@ -510,11 +557,22 @@ export class GameHud {
     this._drawMenuButton(
       ctx,
       'play_l2',
-      CANVAS_WIDTH * 0.5 + 10,
-      py + 170,
-      200,
+      CANVAS_WIDTH * 0.5 - 92,
+      py + 172,
+      184,
       58,
       'PLAY LEVEL 2',
+      false,
+      1,
+    );
+    this._drawMenuButton(
+      ctx,
+      'play_l3',
+      CANVAS_WIDTH * 0.5 + 110,
+      py + 172,
+      184,
+      58,
+      'PLAY LEVEL 3',
       false,
       1,
     );
@@ -522,9 +580,9 @@ export class GameHud {
     // Controls cheat-sheet
     ctx.fillStyle = 'rgba(234, 244, 244, 0.85)';
     ctx.font = '500 13px system-ui, sans-serif';
-    ctx.fillText('A / D · Left / Right · Mouse: Aim Mirror', CANVAS_WIDTH * 0.5, py + 278);
-    ctx.fillText('SPACE (hold): Vent Steam  ·  Q / E: Switch Mirror (L2)', CANVAS_WIDTH * 0.5, py + 304);
-    ctx.fillText('P / Esc: Pause  ·  R: Restart  ·  M: Mute SFX', CANVAS_WIDTH * 0.5, py + 330);
+    ctx.fillText('A / D · Left / Right · Mouse: Aim Mirror  ·  SPACE (hold): Vent Steam', CANVAS_WIDTH * 0.5, py + 278);
+    ctx.fillText('L2: Q / E Switch Mirror  ·  L3: E Switch Mirror, Q Rotate Prism (+5°)', CANVAS_WIDTH * 0.5, py + 306);
+    ctx.fillText('P / Esc: Pause  ·  R: Restart  ·  M: Mute SFX', CANVAS_WIDTH * 0.5, py + 334);
 
     ctx.restore();
   }
@@ -601,11 +659,14 @@ export class GameHud {
       ctx.drawImage(this.assets.icons.star, CANVAS_WIDTH * 0.5 - 34, py + 18, 68, 68);
     }
 
+    const nextLevelId = getNextLevelId(sim.levelId);
+    const isFinalClear = nextLevelId === null;
+
     ctx.fillStyle = PALETTE.sunbeam;
-    ctx.font = '800 34px system-ui, sans-serif';
+    ctx.font = '800 32px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('SOLAR HARVEST COMPLETE', CANVAS_WIDTH * 0.5, py + 112);
+    ctx.fillText(isFinalClear ? 'FINAL CLEAR · GAME COMPLETE' : 'SOLAR HARVEST COMPLETE', CANVAS_WIDTH * 0.5, py + 112);
 
     ctx.fillStyle = PALETTE.steam;
     ctx.font = '600 15px system-ui, sans-serif';
@@ -615,12 +676,12 @@ export class GameHud {
       py + 152,
     );
 
-    if (sim.levelId === 1) {
-      this._drawMenuButton(ctx, 'next_level', CANVAS_WIDTH * 0.5 - 175, py + 196, 165, 50, 'LEVEL 2', true);
+    if (nextLevelId !== null) {
+      this._drawMenuButton(ctx, 'next_level', CANVAS_WIDTH * 0.5 - 175, py + 196, 165, 50, `LEVEL ${nextLevelId}`, true);
       this._drawMenuButton(ctx, 'restart', CANVAS_WIDTH * 0.5 + 10, py + 196, 165, 50, 'REPLAY (R)', false);
     } else {
-      this._drawMenuButton(ctx, 'restart', CANVAS_WIDTH * 0.5 - 175, py + 196, 165, 50, 'REPLAY (R)', true);
-      this._drawMenuButton(ctx, 'menu', CANVAS_WIDTH * 0.5 + 10, py + 196, 165, 50, 'MENU', false);
+      this._drawMenuButton(ctx, 'restart', CANVAS_WIDTH * 0.5 - 175, py + 196, 165, 50, `REPLAY L${sim.levelId}`, true);
+      this._drawMenuButton(ctx, 'menu', CANVAS_WIDTH * 0.5 + 10, py + 196, 165, 50, 'MAIN MENU', false);
     }
     this._drawMenuButton(ctx, 'menu', CANVAS_WIDTH * 0.5 - 80, py + 256, 160, 36, 'MAIN MENU', false);
 

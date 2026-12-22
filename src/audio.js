@@ -171,6 +171,60 @@ export class AudioEngine {
     osc.stop(now + 0.1);
   }
 
+  playPrismRotate() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(680, now);
+    osc.frequency.exponentialRampToValueAtTime(920, now + 0.035);
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    osc.connect(gain);
+    gain.connect(this.outputNode || this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.055);
+  }
+
+  playPrismActivate() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const chord = [587.33, 880];
+    chord.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+      gain.gain.setValueAtTime(0.05, now + idx * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.04 + 0.35);
+      osc.connect(gain);
+      gain.connect(this.outputNode || this.ctx.destination);
+      osc.start(now + idx * 0.04);
+      osc.stop(now + idx * 0.04 + 0.36);
+    });
+  }
+
+  playPrismBlocked() {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.16);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 380;
+    gain.gain.setValueAtTime(0.08, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.outputNode || this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+
   playWarning() {
     if (this.muted || !this.ctx) return;
     const now = this.ctx.currentTime;

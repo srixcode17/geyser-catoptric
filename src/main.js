@@ -7,6 +7,7 @@ import {
   MAX_RAW_DT,
   MAX_STEPS_PER_FRAME,
   PALETTE,
+  getNextLevelId,
 } from './config.js';
 import { GameStateMachine, GAME_STATES } from './stateMachine.js';
 import { InputManager } from './input.js';
@@ -76,9 +77,14 @@ function handleButtonAction(btnId) {
     case 'play_l2':
       startLevel(2);
       break;
-    case 'next_level':
-      startLevel(2);
+    case 'play_l3':
+      startLevel(3);
       break;
+    case 'next_level': {
+      const nextId = getNextLevelId(sim.levelId);
+      if (nextId !== null) startLevel(nextId);
+      break;
+    }
     case 'resume':
       fsm.transition(GAME_STATES.PLAYING);
       break;
@@ -114,6 +120,13 @@ function processSimEvents() {
       audio.playLimitStop();
     } else if (ev.type === 'switchMirror') {
       audio.playSwitchMirror();
+    } else if (ev.type === 'prismRotate') {
+      audio.playPrismRotate();
+    } else if (ev.type === 'prismActivate') {
+      audio.playPrismActivate();
+      particles.spawnSparkBurst(ev.x, ev.y, 14, PALETTE.safe);
+    } else if (ev.type === 'prismBlocked') {
+      audio.playPrismBlocked();
     } else if (ev.type === 'warning') {
       audio.playWarning();
       renderer.addShake(0.22);
@@ -215,14 +228,21 @@ function fixedUpdate(dt) {
     return;
   }
 
+  // Level 3 Q/E separation: Q rotates the optical prism clockwise (+5 deg); E switches mirrors.
+  // Levels 1 & 2 preserve their original Q/E mirror switching behavior.
+  const isPrismLevel = Boolean(sim.prism);
+  const qPressed = input.consume('switchPrev');
+  const ePressed = input.consume('switchNext');
+
   // PLAYING state fixed-step simulation
   const inputState = {
     inputMode: input.inputMode,
     tiltAxis: input.getTiltAxis(),
     mouseTarget: input.inputMode === 'mouse' ? { x: input.mouseX, y: input.mouseY } : null,
     vent: input.isHeld('vent'),
-    switchPrev: input.consume('switchPrev'),
-    switchNext: input.consume('switchNext'),
+    switchPrev: isPrismLevel ? false : qPressed,
+    switchNext: ePressed,
+    rotatePrism: isPrismLevel && qPressed ? 1 : 0,
   };
 
   sim.step(dt, inputState);
@@ -350,7 +370,13 @@ function frame(now) {
     : null;
 
   const activeKeys = fsm.is(GAME_STATES.PLAYING)
-    ? { left: input.isHeld('tiltLeft'), right: input.isHeld('tiltRight'), vent: input.isHeld('vent') }
+    ? {
+        left: input.isHeld('tiltLeft'),
+        right: input.isHeld('tiltRight'),
+        vent: input.isHeld('vent'),
+        prism: Boolean(sim.prism) && input.isHeld('switchPrev'),
+        isPrismLevel: Boolean(sim.prism),
+      }
     : null;
 
   renderer.render(ctx, sim, alpha, totalTime, pointerHint);
