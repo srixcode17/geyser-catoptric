@@ -117,5 +117,27 @@ Before launching the browser check, Node regression testing and direct visual in
 
 ---
 
+## 35-Enhancement Campaign & Final Audit (2026-12-22)
+
+- **Commits added on top of `286f2c0`**: **35 meaningful commits** spanning Phases A–E (see [DEVELOPMENT_LOG.md](DEVELOPMENT_LOG.md) and [IMPLEMENTATION_CHECKLIST.md](IMPLEMENTATION_CHECKLIST.md)).
+- **Automated Regression Suite (`node tests/regression.mjs`)**: **PASS**
+  - `REGRESSION_PASS | L1_win=14.8s | L2_win=20.1s | L2_600ticks=15.55ms | milestones=1,2,3,4`
+  - Verified: relative asset paths (zero `/assets/` or `assests` typos), FSM transitions, ray-vs-AABB 4 px plume occlusion, focus/fog math, smooth mirror rotation & `< 0.2°` accuracy, pivot invariance, `[-55°, +55°]` stops & `limit` event, no charge when beam misses, 25%/50%/75%/100% milestone stages, Level 2 `switchFlash` & alternating geysers, Level 1 & Level 2 complete WIN/LOSS sequences, and full restart resets.
+- **Syntax Audit**: `node --check` passed on all 12 ES modules under `src/`.
+- **Manual Desktop Note**: Subjective Web Audio loudness through speakers/headphones and final visual feel across the 35 new polish effects should be spot-checked in your desktop browser after pushing.
+
+---
+
+## 35-Enhancement Master Development Audit (2026-12-22)
+
+- **New commits added on top of `286f2c0`**: **35** (see `DEVELOPMENT_LOG.md` and `IMPLEMENTATION_CHECKLIST.md`).
+- **Automated regression suite (`node tests/regression.mjs`)**: **PASS** (covers relative paths, FSM, raycast occlusion, focus/fog math, mirror smoothing/limits/pivot invariance, Level 1 & Level 2 win/loss, milestones 25/50/75/100%, full restart reset, and 600-tick Level 2 performance budget).
+- **GitHub Pages readiness**:
+  - Zero build step, pure ES modules (`index.html` → `./src/main.js`).
+  - All 11 PNG assets referenced via relative `assets/...` paths; zero `/assets/` or Windows absolute paths.
+  - Known note: PNG assets total ~26 MB on cold load (covered by the brass loading bar); serve over HTTP/HTTPS (not `file://`) for ES modules and canvas chroma-keying.
+
+---
+
 ## Note on Server
 The local Node static server used for testing is running on `http://127.0.0.1:4173`. No deployment has been performed.
