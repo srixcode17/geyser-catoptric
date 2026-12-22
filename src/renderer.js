@@ -11,15 +11,25 @@ export class GameRenderer {
     this.particles = particles;
     this.shakeTrauma = 0;
     this.shakeTime = 0;
+    this.eruptionFlash = 0;
+    this.flashX = CANVAS_WIDTH * 0.5;
+    this.flashY = 620;
   }
 
   addShake(amount = 0.7) {
     this.shakeTrauma = clamp(this.shakeTrauma + amount, 0, 1);
   }
 
+  triggerEruptionFlash(x, y, strength = 1) {
+    this.eruptionFlash = clamp(strength, 0, 1);
+    this.flashX = x;
+    this.flashY = y;
+  }
+
   updateShake(dt) {
     this.shakeTime += dt;
     this.shakeTrauma = Math.max(0, this.shakeTrauma - dt * 2.4);
+    this.eruptionFlash = Math.max(0, this.eruptionFlash - dt * 3.6);
   }
 
   render(ctx, sim, alpha, timeSec, pointerHint = null) {
@@ -72,6 +82,21 @@ export class GameRenderer {
       fogGrad.addColorStop(1, 'rgba(234, 244, 244, 0.85)');
       ctx.fillStyle = fogGrad;
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      ctx.restore();
+    }
+
+    // 10. Brief eruption impact flash & expanding ground shock ring
+    if (this.eruptionFlash > 0.02) {
+      ctx.save();
+      ctx.fillStyle = `rgba(234, 244, 244, ${this.eruptionFlash * 0.24})`;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      const ringR = 30 + (1 - this.eruptionFlash) * 180;
+      ctx.strokeStyle = PALETTE.steam;
+      ctx.globalAlpha = this.eruptionFlash * 0.7;
+      ctx.lineWidth = 4 * this.eruptionFlash + 1;
+      ctx.beginPath();
+      ctx.ellipse(this.flashX, this.flashY, ringR, ringR * 0.28, 0, 0, Math.PI * 2);
+      ctx.stroke();
       ctx.restore();
     }
 

@@ -116,6 +116,7 @@ function processSimEvents() {
     } else if (ev.type === 'eruption') {
       audio.playEruption();
       renderer.addShake(0.75);
+      renderer.triggerEruptionFlash(ev.x, ev.y, 0.85);
       hitStopTimer = 0.06; // crisp 60ms eruption hit-stop
       particles.spawnSteamBurst(ev.x, ev.y, 22);
     } else if (ev.type === 'milestone') {
