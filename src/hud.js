@@ -31,7 +31,17 @@ export class GameHud {
     this.assets = assets;
     this.buttons = [];
     this.displayPressure = 18;
+    this.displayCharges = [0, 0];
+    this.overlayAlpha = 0;
+    this.transitionAlpha = 0;
+    this.hoveredButton = null;
     this._lastHudTime = null;
+  }
+
+  resetVisuals(pressure = 18) {
+    this.displayPressure = pressure;
+    this.displayCharges = [0, 0];
+    this.overlayAlpha = 0;
   }
 
   hitTest(x, y) {
@@ -221,7 +231,11 @@ export class GameHud {
     for (let i = 0; i < sim.receivers.length; i++) {
       const r = sim.receivers[i];
       const y = startY + i * 54;
-      const pct = clamp(r.charge / SHARED_PHYSICS.maxCharge, 0, 1);
+      const targetPct = clamp(r.charge / SHARED_PHYSICS.maxCharge, 0, 1);
+      const prevDisp = this.displayCharges[i] || 0;
+      const dispPct = prevDisp + (targetPct - prevDisp) * 0.24;
+      this.displayCharges[i] = Math.abs(targetPct - dispPct) < 0.002 ? targetPct : dispPct;
+      const pct = this.displayCharges[i];
 
       drawRoundRect(ctx, startX, y, barW + 20, 44, 10);
       ctx.fillStyle = PALETTE.glass;
@@ -255,6 +269,17 @@ export class GameHud {
         grad.addColorStop(1, PALETTE.sunbeam);
         ctx.fillStyle = grad;
         ctx.fill();
+      }
+
+      // 25%, 50%, 75% milestone notch ticks on charge bar
+      ctx.strokeStyle = 'rgba(10, 19, 22, 0.72)';
+      ctx.lineWidth = 1.5;
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const tx = startX + 10 + barW * frac;
+        ctx.beginPath();
+        ctx.moveTo(tx, y + 23);
+        ctx.lineTo(tx, y + 35);
+        ctx.stroke();
       }
     }
 
