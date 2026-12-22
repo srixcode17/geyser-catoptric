@@ -349,8 +349,12 @@ function frame(now) {
     ? { active: true, x: input.mouseX, y: input.mouseY }
     : null;
 
+  const activeKeys = fsm.is(GAME_STATES.PLAYING)
+    ? { left: input.isHeld('tiltLeft'), right: input.isHeld('tiltRight'), vent: input.isHeld('vent') }
+    : null;
+
   renderer.render(ctx, sim, alpha, totalTime, pointerHint);
-  hud.render(ctx, fsm.state, sim, audio.muted, alpha, totalTime);
+  hud.render(ctx, fsm.state, sim, audio.muted, alpha, totalTime, activeKeys);
 
   // Smooth fade-in transition overlay on level start/switch
   if (transitionFade > 0.01) {

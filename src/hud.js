@@ -58,7 +58,7 @@ export class GameHud {
     return null;
   }
 
-  render(ctx, state, sim, audioMuted, alpha, timeSec) {
+  render(ctx, state, sim, audioMuted, alpha, timeSec, activeKeys = null) {
     this.buttons = [];
 
     if (state === GAME_STATES.MENU) {
@@ -73,6 +73,10 @@ export class GameHud {
 
     if (sim.config.tutorialsEnabled && state === GAME_STATES.PLAYING) {
       this._renderTutorialHints(ctx, sim);
+    }
+
+    if (state === GAME_STATES.PLAYING && activeKeys) {
+      this._renderActiveKeys(ctx, activeKeys);
     }
 
     if (state !== this._lastOverlayState) {
@@ -401,6 +405,34 @@ export class GameHud {
       ctx.textBaseline = 'middle';
       ctx.fillText(fallbackLabel, x + w * 0.5, y + h * 0.5);
     }
+  }
+
+  _renderActiveKeys(ctx, keys) {
+    const baseX = CANVAS_WIDTH - 190;
+    const baseY = CANVAS_HEIGHT - 54;
+    const caps = [
+      { label: 'A', w: 28, on: keys.left },
+      { label: 'D', w: 28, on: keys.right },
+      { label: 'SPACE', w: 68, on: keys.vent },
+    ];
+    let x = baseX;
+    ctx.save();
+    for (const c of caps) {
+      drawRoundRect(ctx, x, baseY, c.w, 28, 6);
+      ctx.fillStyle = c.on ? PALETTE.brass : 'rgba(14, 31, 36, 0.72)';
+      ctx.fill();
+      ctx.strokeStyle = c.on ? PALETTE.sunbeam : PALETTE.glassBorder;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = c.on ? PALETTE.rockDeep : PALETTE.steam;
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(c.label, x + c.w * 0.5, baseY + 14);
+      x += c.w + 8;
+    }
+    ctx.restore();
   }
 
   _renderTutorialHints(ctx, sim) {
