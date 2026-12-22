@@ -125,4 +125,48 @@ assert.equal(typeof l2l.mirrors[0].id, 'number');
 assert.equal(getLevelConfig(1), LEVEL_CONFIGS[1]);
 assert.equal(getLevelConfig(2), LEVEL_CONFIGS[2]);
 
-console.log(`REGRESSION_PASS | L1_win=${l1w.elapsedTime.toFixed(1)}s | L2_win=${l2w.elapsedTime.toFixed(1)}s | L2_600ticks=${ms.toFixed(2)}ms`);
+// 9. Receiver milestones, no charge when unfocused, and charge-driven glow
+const rm = new GameSimulation(1);
+rm.mirrors[0].angleDeg = 40; // pointing away
+rm.mirrors[0].targetAngleDeg = 40;
+rm.geysers[0].cycleTimer = 999;
+for (let i = 0; i < 120; i++) {
+  rm.step(FIXED_DT, { tiltAxis: 0, inputMode: 'keyboard', vent: false });
+}
+assert.equal(rm.receivers[0].charge, 0, 'unfocused receiver must not charge');
+assert.equal(rm.receivers[0].charging, false);
+assert.equal(rm.receivers[0].milestoneStage, 0);
+assert.ok(rm.receivers[0].visualGlow < 0.05, 'visualGlow must stay ~0 when uncharged & unfocused');
+
+// Align and verify milestones 1..4 fire in order
+rm.mirrors[0].angleDeg = 0;
+rm.mirrors[0].targetAngleDeg = 0;
+const seenStages = [];
+for (let i = 0; i < 60 * 20 && rm.outcome === null; i++) {
+  rm.step(FIXED_DT, { tiltAxis: 0, inputMode: 'keyboard', vent: rm.pressure > 70 });
+  for (const ev of rm.drainEvents()) {
+    if (ev.type === 'milestone') seenStages.push(ev.stage);
+  }
+}
+assert.deepEqual(seenStages, [1, 2, 3, 4], 'receiver milestones 25/50/75/100 must fire in order');
+assert.ok(rm.receivers[0].visualGlow > 0.7, 'visualGlow must reflect charged state');
+
+// 10. Mirror switch flash & beam endpoint interpolation state
+const sf = new GameSimulation(2);
+sf.switchMirror(1);
+assert.equal(sf.mirrors[1].switchFlash, 1, 'switchMirror must trigger switchFlash on new active mirror');
+sf.step(FIXED_DT, { tiltAxis: 0, inputMode: 'keyboard', vent: false });
+assert.equal(typeof sf.mirrors[0].prevBeamEndX, 'number');
+assert.equal(typeof sf.mirrors[0].prevBeamEndY, 'number');
+assert.ok(sf.mirrors[1].switchFlash < 1, 'switchFlash must decay over time');
+
+// 11. Venting builds fog and releasing decays fog cleanly
+const vf = new GameSimulation(1);
+vf.geysers[0].cycleTimer = 999;
+for (let i = 0; i < 60; i++) vf.step(FIXED_DT, { tiltAxis: 0, inputMode: 'keyboard', vent: true });
+const fogAfterVent = vf.ventFog;
+assert.ok(fogAfterVent > 0.3, 'venting must raise ventFog');
+for (let i = 0; i < 60; i++) vf.step(FIXED_DT, { tiltAxis: 0, inputMode: 'keyboard', vent: false });
+assert.ok(vf.ventFog < fogAfterVent, 'releasing vent must clear ventFog');
+
+console.log(`REGRESSION_PASS | L1_win=${l1w.elapsedTime.toFixed(1)}s | L2_win=${l2w.elapsedTime.toFixed(1)}s | L2_600ticks=${ms.toFixed(2)}ms | milestones=${seenStages.join(',')}`);
