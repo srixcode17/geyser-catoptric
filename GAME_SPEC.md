@@ -27,6 +27,14 @@ Level 1 (guided): 1 mirror, 1 receiver, slow calm geysers, on-screen tutorial
 hints, forgiving redline timer, eruption every 14s.
 Level 2 (hard): 2 mirrors in split lanes, 2 receivers, faster pressure rise,
 eruptions every 8s alternating lanes, tighter hold-time to charge, no hints.
+Level 3 (The Prismatic Caldera): 2 rotatable mirrors, 1 rotatable central
+optical prism (splits incoming sunlight into 2 outgoing beams), 2 solar
+receivers, 3 geothermal geyser lanes erupting in non-sequential order
+(LEFT -> RIGHT -> CENTRE -> repeat, ~7s interval). Controls in Level 3:
+E switches active mirror, Q rotates the optical prism clockwise (+5° per
+press; does NOT switch mirrors). Obstructing either outgoing prism beam
+with steam stops BOTH outgoing beams until cleared. Deep volcanic amber
+atmosphere. Both receivers must reach 100% to trigger FINAL CLEAR.
 
 HUD: pressure gauge center-top with red zone, receiver charge bars, timer,
 level label, win/lose overlay with "R to restart".

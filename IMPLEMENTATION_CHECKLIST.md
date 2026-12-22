@@ -35,3 +35,12 @@
 - [x] E33 Audio master gain bus & limiter compressor (`cf7b03e`)
 - [x] E34 Expanded automated regression suite (`425ef5e`)
 - [x] E35 Final docs & GitHub Pages deployment audit
+
+## Level 3 — The Prismatic Caldera
+- [x] M1 Level 3 config, 2 mirrors, 1 prism, 2 receivers, 3 geyser lanes (`377b9bd`)
+- [x] M2 Optical prism beam splitting, both-beams-stop obstruction, `0→2→1` sequence (`377b9bd`)
+- [x] M3 `Q` prism rotate / `E` mirror switch, 3-level menu, HUD prism pill (`d0b9c43`)
+- [x] M4 Deep volcanic amber atmosphere, Canvas prism visuals & procedural SFX (`d0b9c43`)
+- [x] M5 Expanded Level 3 automated regression suite & docs
+- [ ] Live browser visual QA of Level 3 (blocked: Chrome remote debugging unavailable)
+

@@ -139,5 +139,32 @@ Before launching the browser check, Node regression testing and direct visual in
 
 ---
 
+## Level 3 — The Prismatic Caldera (2026-12-22)
+
+### Automated Regression Suite (`node tests/regression.mjs`) — PASS
+- Output: `REGRESSION_PASS | L1_win=14.8s | L2_win=20.1s | L3_win=23.4s | L2_600ticks=7.98ms | L3_600ticks=5.58ms | L3_seq=0->2->1 | milestones=1,2,3,4`
+- Verified:
+  - Levels 1 & 2 preserved unchanged (win times `14.8s` and `20.1s`, milestones `1,2,3,4`).
+  - `LEVEL_IDS = [1, 2, 3]` and `getNextLevelId` (`1 → 2 → 3 → null`).
+  - Level 3 entity counts & bounds: 2 mirrors, 1 prism, 2 receivers, 3 geysers (`LEFT`, `CENTRE`, `RIGHT`).
+  - Prism inactive when mirrors miss; activates when sunlight hits; `Q` (`+5°`) rotates both outgoing beams cleanly and settles at `0°` without switching mirrors; `E` switches mirrors.
+  - Single completed receiver does NOT trigger victory; both at `100%` triggers victory.
+  - Obstructing RIGHT outgoing beam (or LEFT) stops **both** outgoing beams and pauses charging on both receivers; clearing steam restores both automatically.
+  - Non-sequential geyser eruption sequence confirmed: **`0 → 2 → 1` (`LEFT → RIGHT → CENTRE`)**.
+  - Level 3 loss (no venting) and full restart reset verified (`outcome=null`, charges `0`, prism `-25°`, `blocked=false`).
+  - Performance: 600 ticks of Level 3 completed in **`5.58 ms`**.
+
+### Live Browser QA — UNAVAILABLE (Honest Status)
+- **Not performed**: The Chrome DevTools subagent could not connect because `C:\Users\SRI\AppData\Local\Google\Chrome\User Data\DevToolsActivePort` was missing (`ENOENT` — Chrome remote debugging not enabled).
+- **Remaining manual desktop checks** at `http://127.0.0.1:4173`:
+  1. Main menu shows `PLAY LEVEL 1`, `PLAY LEVEL 2`, and `PLAY LEVEL 3` cleanly.
+  2. Level 2 victory offers `LEVEL 3`; Level 3 victory displays `FINAL CLEAR · GAME COMPLETE`.
+  3. Verify volcanic amber tint, prism triangle & mount, split cyan/gold beams, and `PRISM -25° (Q +5°)` pill.
+  4. Press `Q` 5 times to confirm prism rotates to `0°` (`SPLIT LOCKED`) without switching mirrors; press `E` to switch `M1 ↔ M2`.
+  5. Confirm `STEAM BLOCKED` state & short red stubs when LEFT, RIGHT, or CENTRE geyser erupts.
+  6. Confirm `P` pause, `R` reset (`prism` back to `-25°`, both receivers `0%`), `M` mute, and procedural prism SFX levels.
+
+---
+
 ## Note on Server
 The local Node static server used for testing is running on `http://127.0.0.1:4173`. No deployment has been performed.

@@ -46,3 +46,9 @@ All enhancements built on top of `286f2c0 feat: add smooth mechanical mirror rot
 - `cf7b03e` — **E33**: Audio master gain bus & `DynamicsCompressorNode` limiter.
 - `425ef5e` — **E34**: Expanded automated regression suite covering milestones, fog, and mirror states.
 - **E35**: Documentation (`DEVELOPMENT_LOG.md`, `IMPLEMENTATION_CHECKLIST.md`, `BROWSER_TEST_REPORT.md`) & GitHub Pages deployment audit.
+
+## Level 3 — The Prismatic Caldera (2026-12-22)
+- `377b9bd` — **M1 & M2**: Added Level 3 config (`src/levels.js`, `src/config.js`), rotatable central optical prism (`(640, 415)`), rigid two-beam splitting physics, independent receiver charging, `BOTH BEAMS STOP` steam obstruction rule, and non-sequential `LEFT(0) → RIGHT(2) → CENTRE(1)` geyser sequence (`src/simulation.js`).
+- `d0b9c43` — **M3 & M4**: Wired `Q` (`+5°` prism rotation, no mirror switch) and `E` (mirror switch) in Level 3 (`src/main.js`, L1/L2 untouched), 3-button Main Menu & `getNextLevelId` progression (`FINAL CLEAR / GAME COMPLETE`), Prism status pill & active keycaps (`src/hud.js`), deep volcanic amber atmosphere & Canvas prism/split-beam visuals (`src/renderer.js`), and procedural prism SFX (`src/audio.js`).
+- **M5**: Expanded `tests/regression.mjs` with full Level 3 coverage, updated docs, and pushed to `origin/main`.
+

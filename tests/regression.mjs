@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ASSET_PATHS, FIXED_DT, SHARED_PHYSICS } from '../src/config.js';
-import { LEVEL_CONFIGS, getLevelConfig } from '../src/levels.js';
+import { LEVEL_CONFIGS, LEVEL_IDS, getLevelConfig, getNextLevelId } from '../src/levels.js';
 import { GameStateMachine, GAME_STATES } from '../src/stateMachine.js';
 import { rayIntersectAABB, computeBeamFocus } from '../src/physics.js';
 import { GameSimulation } from '../src/simulation.js';
@@ -169,4 +169,124 @@ assert.ok(fogAfterVent > 0.3, 'venting must raise ventFog');
 for (let i = 0; i < 60; i++) vf.step(FIXED_DT, { tiltAxis: 0, inputMode: 'keyboard', vent: false });
 assert.ok(vf.ventFog < fogAfterVent, 'releasing vent must clear ventFog');
 
-console.log(`REGRESSION_PASS | L1_win=${l1w.elapsedTime.toFixed(1)}s | L2_win=${l2w.elapsedTime.toFixed(1)}s | L2_600ticks=${ms.toFixed(2)}ms | milestones=${seenStages.join(',')}`);
+// 12. Level 3 — The Prismatic Caldera (config, progression, prism physics, obstruction, win/loss)
+assert.deepEqual(LEVEL_IDS, [1, 2, 3]);
+assert.equal(getNextLevelId(1), 2);
+assert.equal(getNextLevelId(2), 3);
+assert.equal(getNextLevelId(3), null);
+
+const s3 = new GameSimulation(3);
+assert.equal(s3.mirrors.length, 2, 'L3 must have 2 mirrors');
+assert.ok(s3.prism !== null, 'L3 must have 1 optical prism');
+assert.equal(s3.receivers.length, 2, 'L3 must have 2 receivers');
+assert.equal(s3.geysers.length, 3, 'L3 must have 3 geyser lanes');
+assert.equal(s3.geysers[0].label, 'LEFT');
+assert.equal(s3.geysers[1].label, 'CENTRE');
+assert.equal(s3.geysers[2].label, 'RIGHT');
+
+// Bounds check
+for (const m of s3.mirrors) assert.ok(m.x > 0 && m.x < 1280 && m.y > 0 && m.y < 720);
+for (const r of s3.receivers) assert.ok(r.x > 0 && r.x < 1280 && r.y > 0 && r.y < 720);
+assert.ok(s3.prism.x > 0 && s3.prism.x < 1280 && s3.prism.y > 0 && s3.prism.y < 720);
+
+// Prism inactive when mirrors miss
+s3.mirrors[0].angleDeg = -45; s3.mirrors[0].targetAngleDeg = -45;
+s3.mirrors[1].angleDeg = 45; s3.mirrors[1].targetAngleDeg = 45;
+s3.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false });
+assert.equal(s3.prism.active, false);
+assert.equal(s3.receivers[0].charge, 0);
+assert.equal(s3.receivers[1].charge, 0);
+
+// Prism rotation changes both output directions distinctly & settles via Q (+5 deg increments)
+s3.mirrors[0].angleDeg = 0; s3.mirrors[0].targetAngleDeg = 0;
+s3.mirrors[1].angleDeg = 0; s3.mirrors[1].targetAngleDeg = 0;
+const out0Before = s3.prism.outputs[0].angleDeg;
+const out1Before = s3.prism.outputs[1].angleDeg;
+assert.ok(Math.abs(out0Before - out1Before) > 90, 'split beams must have distinct directions');
+for (let i = 0; i < 5; i++) s3.rotatePrism(1); // -25 -> 0 deg
+for (let i = 0; i < 60; i++) s3.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false });
+assert.ok(Math.abs(s3.prism.angleDeg) < 0.2, 'prism settles at 0 deg');
+assert.notEqual(s3.prism.outputs[0].angleDeg, out0Before);
+assert.notEqual(s3.prism.outputs[1].angleDeg, out1Before);
+assert.equal(s3.prism.aligned, true);
+
+// Single completed receiver must NOT trigger victory in L3
+s3.receivers[0].charge = 100;
+s3.receivers[1].charge = 40;
+s3.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false });
+assert.equal(s3.outcome, null, 'L3 requires BOTH receivers at 100%');
+
+// Steam obstruction on EITHER outgoing beam stops BOTH outgoing beams
+const ob = new GameSimulation(3);
+ob.mirrors[0].angleDeg = 0; ob.mirrors[0].targetAngleDeg = 0;
+ob.mirrors[1].angleDeg = 0; ob.mirrors[1].targetAngleDeg = 0;
+ob.prism.angleDeg = 0; ob.prism.targetAngleDeg = 0;
+ob.geysers[2].state = 'erupting'; // obstruct RIGHT output (beam 1)
+ob.geysers[2].stateTimer = 1.5;
+ob.geysers[2].plumeHeight = 465;
+ob.geysers[2].plumeRect = { x: 805 - 59, y: 642 - 465, w: 118, h: 465 };
+ob.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false });
+assert.equal(ob.prism.blocked, true, 'obstructing RIGHT beam must block prism');
+assert.equal(ob.prism.outputs[0].blocked, true, 'LEFT output must also stop');
+assert.equal(ob.prism.outputs[1].blocked, true, 'RIGHT output must stop');
+assert.equal(ob.receivers[0].charging, false);
+assert.equal(ob.receivers[1].charging, false);
+
+// Clearing steam restores BOTH outputs automatically
+ob.geysers[2].state = 'calm';
+ob.geysers[2].plumeHeight = 0;
+ob.geysers[2].plumeRect = null;
+ob.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false });
+assert.equal(ob.prism.blocked, false);
+assert.equal(ob.prism.aligned, true);
+assert.equal(ob.receivers[0].charging, true);
+assert.equal(ob.receivers[1].charging, true);
+
+// Level 3 Q/E separation: rotatePrism does not switch active mirror
+const qe = new GameSimulation(3);
+assert.equal(qe.activeMirrorIndex, 0);
+qe.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false, rotatePrism: 1, switchPrev: false, switchNext: false });
+assert.equal(qe.activeMirrorIndex, 0, 'Q rotates prism and must NOT switch mirrors in L3');
+assert.equal(qe.prism.targetAngleDeg, -20);
+qe.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false, rotatePrism: 0, switchPrev: false, switchNext: true });
+assert.equal(qe.activeMirrorIndex, 1, 'E switches active mirror in L3');
+
+// Level 3 WIN + non-sequential eruption order (LEFT 0 -> RIGHT 2 -> CENTRE 1)
+const l3w = new GameSimulation(3);
+l3w.mirrors[0].angleDeg = 0; l3w.mirrors[0].targetAngleDeg = 0;
+l3w.mirrors[1].angleDeg = 0; l3w.mirrors[1].targetAngleDeg = 0;
+l3w.prism.angleDeg = 0; l3w.prism.targetAngleDeg = 0;
+v = false;
+const eruptSeq = [];
+for (let i = 0; i < 60 * 60 && l3w.outcome === null; i++) {
+  if (l3w.pressure > 74) v = true;
+  else if (l3w.pressure < 38) v = false;
+  l3w.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: v });
+  for (const ev of l3w.drainEvents()) if (ev.type === 'eruption') eruptSeq.push(ev.geyserId);
+}
+assert.equal(l3w.outcome, 'won');
+assert.deepEqual(eruptSeq.slice(0, 3), [0, 2, 1], 'L3 eruption sequence must be LEFT->RIGHT->CENTRE');
+
+// Level 3 LOSS (no venting) + full restart reset
+const l3l = new GameSimulation(3);
+l3l.mirrors[0].angleDeg = 0; l3l.mirrors[0].targetAngleDeg = 0;
+l3l.mirrors[1].angleDeg = 0; l3l.mirrors[1].targetAngleDeg = 0;
+l3l.prism.angleDeg = 0; l3l.prism.targetAngleDeg = 0;
+for (let i = 0; i < 60 * 30 && l3l.outcome === null; i++) {
+  l3l.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: false });
+}
+assert.equal(l3l.outcome, 'lost');
+l3l.reset(3);
+assert.equal(l3l.outcome, null);
+assert.equal(l3l.receivers[0].charge, 0);
+assert.equal(l3l.receivers[1].charge, 0);
+assert.equal(l3l.prism.angleDeg, -25);
+assert.equal(l3l.prism.blocked, false);
+
+// Level 3 perf check (600 ticks)
+const t3 = performance.now();
+for (let i = 0; i < 600; i++) l3l.step(FIXED_DT, { inputMode: 'keyboard', tiltAxis: 0, vent: i % 180 > 120 });
+const ms3 = performance.now() - t3;
+assert.ok(ms3 < 100, `L3 simulation too slow: ${ms3.toFixed(2)}ms`);
+
+console.log(`REGRESSION_PASS | L1_win=${l1w.elapsedTime.toFixed(1)}s | L2_win=${l2w.elapsedTime.toFixed(1)}s | L3_win=${l3w.elapsedTime.toFixed(1)}s | L2_600ticks=${ms.toFixed(2)}ms | L3_600ticks=${ms3.toFixed(2)}ms | L3_seq=${eruptSeq.join('->')} | milestones=${seenStages.join(',')}`);
