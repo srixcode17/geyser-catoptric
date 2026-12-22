@@ -44,6 +44,8 @@ function startLevel(levelId) {
   particles.clear();
   input.clearBuffers();
   renderer.shakeTrauma = 0;
+  renderer.eruptionFlash = 0;
+  hud.resetVisuals(sim.pressure);
   hitStopTimer = 0;
   transitionFade = 1;
   audio.setVenting(false);
