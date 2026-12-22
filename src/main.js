@@ -356,6 +356,11 @@ function frame(now) {
   renderer.render(ctx, sim, alpha, totalTime, pointerHint);
   hud.render(ctx, fsm.state, sim, audio.muted, alpha, totalTime, activeKeys);
 
+  // Update pointer cursor when hovering over interactive HUD buttons
+  const hoverId = hud.hitTest(input.mouseX, input.mouseY);
+  hud.hoveredButton = hoverId;
+  canvas.style.cursor = hoverId ? 'pointer' : (fsm.is(GAME_STATES.PLAYING) ? 'crosshair' : 'default');
+
   // Smooth fade-in transition overlay on level start/switch
   if (transitionFade > 0.01) {
     transitionFade = Math.max(0, transitionFade - rawDt * 2.8);
