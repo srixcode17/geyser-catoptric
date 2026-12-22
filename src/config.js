@@ -99,4 +99,4 @@ export const SHARED_PHYSICS = Object.freeze({
   shakeMaxPx: 10,
 });
 
-export { LEVEL_CONFIGS, getLevelConfig } from './levels.js';
+export { LEVEL_CONFIGS, LEVEL_IDS, getLevelConfig, getNextLevelId } from './levels.js';

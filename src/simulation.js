@@ -33,6 +33,63 @@ export class GameSimulation {
     this.outcome = null; // null | 'won' | 'lost'
     this.lossReason = null; // null | 'pressure_max' | 'redline_timeout'
     this.nextEruptLane = 0;
+    this.sequenceIndex = 0;
+
+    // Optional rotatable optical prism (Level 3 only; null for Levels 1 & 2)
+    if (this.config.prism) {
+      const p = this.config.prism;
+      this.prism = {
+        x: p.x,
+        y: p.y,
+        radius: p.radius,
+        hitRadius: p.hitRadius,
+        angleDeg: p.initialAngleDeg,
+        prevAngleDeg: p.initialAngleDeg,
+        targetAngleDeg: p.initialAngleDeg,
+        stepAngleDeg: p.stepAngleDeg,
+        baseLeftAngleDeg: p.baseLeftAngleDeg,
+        baseRightAngleDeg: p.baseRightAngleDeg,
+        outputFocusMaxErrorDeg: p.outputFocusMaxErrorDeg,
+        active: false,
+        _prevActive: false,
+        blocked: false,
+        _prevBlocked: false,
+        blockedByGeyserId: null,
+        inputFocus: 0,
+        aligned: false,
+        activationFlash: 0,
+        outputs: [
+          {
+            index: 0,
+            angleDeg: p.baseLeftAngleDeg + p.initialAngleDeg,
+            dirX: -1,
+            dirY: 0,
+            endX: p.x,
+            endY: p.y,
+            rawBlocked: false,
+            blocked: false,
+            blockedByGeyserId: null,
+            angleErrorDeg: 0,
+            focus: 0,
+          },
+          {
+            index: 1,
+            angleDeg: p.baseRightAngleDeg + p.initialAngleDeg,
+            dirX: 1,
+            dirY: 0,
+            endX: p.x,
+            endY: p.y,
+            rawBlocked: false,
+            blocked: false,
+            blockedByGeyserId: null,
+            angleErrorDeg: 0,
+            focus: 0,
+          },
+        ],
+      };
+    } else {
+      this.prism = null;
+    }
 
     this.mirrors = this.config.mirrors.map((m) => ({
       id: m.id,
@@ -82,23 +139,26 @@ export class GameSimulation {
       activationFlash: 0,
     }));
 
-    this.geysers = this.config.geysers.map((g, idx) => ({
-      id: g.id,
-      x: g.x,
-      groundY: g.groundY,
-      plumeWidth: g.plumeWidth,
-      plumeMaxHeight: g.plumeMaxHeight,
-      state: 'calm', // 'calm' | 'warning' | 'erupting' | 'retracting'
-      stateTimer: 0,
-      // Stagger initial timer cleanly
-      cycleTimer: this.config.alternateLanes
-        ? (idx === 0 ? this.config.initialWarningOffset : Infinity)
-        : this.config.initialWarningOffset,
-      plumeHeight: 0,
-      plumeRect: null,
-      animProgress: 0,
-      warningPulse: 0,
-    }));
+    this.geysers = this.config.geysers.map((g, idx) => {
+      const firstLane = this.config.eruptionSequence ? this.config.eruptionSequence[0] : 0;
+      return {
+        id: g.id,
+        label: g.label || `LANE ${idx + 1}`,
+        x: g.x,
+        groundY: g.groundY,
+        plumeWidth: g.plumeWidth,
+        plumeMaxHeight: g.plumeMaxHeight,
+        state: 'calm', // 'calm' | 'warning' | 'erupting' | 'retracting'
+        stateTimer: 0,
+        cycleTimer: this.config.alternateLanes
+          ? (idx === firstLane ? this.config.initialWarningOffset : Infinity)
+          : this.config.initialWarningOffset,
+        plumeHeight: 0,
+        plumeRect: null,
+        animProgress: 0,
+        warningPulse: 0,
+      };
+    });
 
     // Initialize active mirror highlight
     if (this.mirrors.length > 0) {
@@ -131,6 +191,23 @@ export class GameSimulation {
     return false;
   }
 
+  rotatePrism(direction = 1) {
+    if (!this.prism) return false;
+    const step = this.prism.stepAngleDeg || 5;
+    let next = this.prism.targetAngleDeg + direction * step;
+    // Wrap cleanly to (-180, 180]
+    while (next > 180) next -= 360;
+    while (next <= -180) next += 360;
+    this.prism.targetAngleDeg = next;
+    this._events.push({ type: 'prismRotate', angleDeg: next });
+    return true;
+  }
+
+  getMirrorAimTarget(mirror) {
+    if (this.prism) return this.prism;
+    return this.receivers[mirror.id];
+  }
+
   drainEvents() {
     if (this._events.length === 0) return [];
     const out = this._events.slice();
@@ -151,7 +228,10 @@ export class GameSimulation {
       this.mirrors[i].prevBeamEndY = this.mirrors[i].beamEndY;
     }
 
-    // 1. Handle mirror switching
+    // 1. Handle mirror switching & Level 3 prism rotation
+    if (inputState.rotatePrism) {
+      this.rotatePrism(inputState.rotatePrism);
+    }
     if (inputState.switchPrev) {
       this.switchMirror(-1);
       this._events.push({ type: 'switchMirror', mirrorIndex: this.activeMirrorIndex });
@@ -162,14 +242,14 @@ export class GameSimulation {
 
     // 2. Smooth mechanical mirror rotation (inactive mirrors retain angle & settle cleanly)
     const active = this.getActiveMirror();
-    const pairReceiver = this.receivers[active.id];
+    const pairTarget = this.getMirrorAimTarget(active);
     const minDeg = SHARED_PHYSICS.mirrorMinAngleDeg;
     const maxDeg = SHARED_PHYSICS.mirrorMaxAngleDeg;
 
     if (inputState.inputMode === 'mouse' && inputState.mouseTarget) {
       const rawDesired = angleDegTowardTarget(
         active,
-        pairReceiver,
+        pairTarget,
         inputState.mouseTarget.x,
         inputState.mouseTarget.y,
       );
@@ -247,6 +327,20 @@ export class GameSimulation {
       }
     }
 
+    // 2b. Smooth optical prism rotation (wraps cleanly around (-180, 180])
+    if (this.prism) {
+      this.prism.prevAngleDeg = this.prism.angleDeg;
+      let delta = this.prism.targetAngleDeg - this.prism.angleDeg;
+      while (delta > 180) delta -= 360;
+      while (delta < -180) delta += 360;
+      const smooth = 1 - Math.exp(-16 * dt);
+      let next = this.prism.angleDeg + delta * smooth;
+      while (next > 180) next -= 360;
+      while (next <= -180) next += 360;
+      this.prism.angleDeg = Math.abs(delta) < 0.05 ? this.prism.targetAngleDeg : next;
+      this.prism.activationFlash = Math.max(0, this.prism.activationFlash - dt * 2.2);
+    }
+
     // 3. Steam vent and mirror fog
     this.venting = Boolean(inputState.vent);
     if (this.venting) {
@@ -267,13 +361,25 @@ export class GameSimulation {
     let allCharged = true;
     for (let i = 0; i < this.receivers.length; i++) {
       const r = this.receivers[i];
-      const m = this.mirrors[r.mirrorId];
-      r.beamFocus = m.beamFocus;
-      totalFocus += m.beamFocus;
+      let effectiveFocus = 0;
+      let isBlocked = false;
 
-      if (m.beamFocus > SHARED_PHYSICS.focusThreshold && !m.blocked) {
+      if (this.prism) {
+        const out = this.prism.outputs[r.id];
+        effectiveFocus = out ? out.focus : 0;
+        isBlocked = this.prism.blocked || (out ? out.blocked : true);
+      } else {
+        const m = this.mirrors[r.mirrorId];
+        effectiveFocus = m.beamFocus;
+        isBlocked = m.blocked;
+      }
+
+      r.beamFocus = effectiveFocus;
+      totalFocus += effectiveFocus;
+
+      if (effectiveFocus > SHARED_PHYSICS.focusThreshold && !isBlocked) {
         r.charging = true;
-        r.charge = clamp(r.charge + cfg.chargeRate * m.beamFocus * dt, 0, SHARED_PHYSICS.maxCharge);
+        r.charge = clamp(r.charge + cfg.chargeRate * effectiveFocus * dt, 0, SHARED_PHYSICS.maxCharge);
       } else {
         r.charging = false;
         if (cfg.chargeDecay > 0) {
@@ -295,7 +401,7 @@ export class GameSimulation {
       r.activationFlash = Math.max(0, r.activationFlash - dt * 1.4);
 
       // Smooth charge-dependent glow driven strictly by real gameplay charge & active focus
-      const glowTarget = clamp((r.charge / SHARED_PHYSICS.maxCharge) * 0.72 + (r.charging ? 0.28 * m.beamFocus : 0), 0, 1);
+      const glowTarget = clamp((r.charge / SHARED_PHYSICS.maxCharge) * 0.72 + (r.charging ? 0.28 * r.beamFocus : 0), 0, 1);
       r.visualGlow += (glowTarget - r.visualGlow) * (1 - Math.exp(-8 * dt));
 
       if (r.charge < SHARED_PHYSICS.maxCharge) {
@@ -397,7 +503,15 @@ export class GameSimulation {
           g.plumeHeight = 0;
           g.plumeRect = null;
           g.animProgress = 0;
-          if (cfg.alternateLanes && this.geysers.length > 1) {
+          if (cfg.eruptionSequence && cfg.eruptionSequence.length > 0) {
+            this.sequenceIndex = (this.sequenceIndex + 1) % cfg.eruptionSequence.length;
+            this.nextEruptLane = cfg.eruptionSequence[this.sequenceIndex];
+            g.cycleTimer = Infinity;
+            this.geysers[this.nextEruptLane].cycleTimer = Math.max(
+              0.5,
+              cfg.eruptionInterval - cfg.warningDuration - cfg.eruptionDuration,
+            );
+          } else if (cfg.alternateLanes && this.geysers.length > 1) {
             this.nextEruptLane = (i + 1) % this.geysers.length;
             g.cycleTimer = Infinity;
             this.geysers[this.nextEruptLane].cycleTimer = Math.max(
@@ -419,16 +533,16 @@ export class GameSimulation {
     const cfg = this.config;
     for (let i = 0; i < this.mirrors.length; i++) {
       const m = this.mirrors[i];
-      const r = this.receivers[i];
-      const dir = computeBeamDirection(m, r, m.angleDeg);
+      const target = this.getMirrorAimTarget(m);
+      const dir = computeBeamDirection(m, target, m.angleDeg);
       m.beamDirX = dir.dx;
       m.beamDirY = dir.dy;
       m.beamAngleRad = dir.angleRad;
 
-      const toRx = r.x - m.x;
-      const toRy = r.y - m.y;
-      const distToReceiver = Math.hypot(toRx, toRy);
-      m.rawAngleErrorDeg = angleBetweenDeg(dir.dx, dir.dy, toRx, toRy);
+      const toTx = target.x - m.x;
+      const toTy = target.y - m.y;
+      const distToTarget = Math.hypot(toTx, toTy);
+      m.rawAngleErrorDeg = angleBetweenDeg(dir.dx, dir.dy, toTx, toTy);
 
       // Ray-vs-AABB test against all active plumes (zero tunnelling)
       let closestT = SHARED_PHYSICS.beamLength;
@@ -441,17 +555,17 @@ export class GameSimulation {
         const hitT = rayIntersectAABB(m.x, m.y, dir.dx, dir.dy, closestT, g.plumeRect);
         if (hitT !== null && hitT < closestT) {
           closestT = hitT;
-          if (hitT < distToReceiver) {
+          if (hitT < distToTarget) {
             blocked = true;
             blockedId = g.id;
           }
         }
       }
 
-      // If beam is aimed closely at receiver and unblocked, terminate cleanly at receiver center
+      // If beam is aimed closely at target and unblocked, terminate cleanly at target center
       const rawFocus = clamp(1 - m.rawAngleErrorDeg / cfg.focusMaxAngleErrorDeg, 0, 1);
-      if (!blocked && rawFocus > 0.35 && distToReceiver < closestT) {
-        closestT = distToReceiver;
+      if (!blocked && rawFocus > 0.35 && distToTarget < closestT) {
+        closestT = distToTarget;
       }
 
       m.blocked = blocked;
@@ -466,5 +580,142 @@ export class GameSimulation {
         blocked,
       );
     }
+
+    if (this.prism) {
+      this._updatePrism();
+    }
+  }
+
+  _updatePrism() {
+    const p = this.prism;
+    const cfg = this.config;
+
+    // Prism activates when at least one unblocked mirror beam reaches it with sufficient focus
+    let bestFocus = 0;
+    let totalInput = 0;
+    for (let i = 0; i < this.mirrors.length; i++) {
+      const m = this.mirrors[i];
+      if (!m.blocked && m.beamFocus > 0.25) {
+        bestFocus = Math.max(bestFocus, m.beamFocus);
+        totalInput += m.beamFocus;
+      }
+    }
+    const inputFocus = bestFocus > 0 ? clamp(Math.max(bestFocus, totalInput * 0.62), 0, 1) : 0;
+    p.inputFocus = inputFocus;
+    p.active = inputFocus > 0.25;
+
+    if (p.active && !p._prevActive) {
+      p.activationFlash = 1;
+      this._events.push({ type: 'prismActivate', x: p.x, y: p.y });
+    }
+    p._prevActive = p.active;
+
+    // Check if an active geyser plume directly envelopes the prism centre (e.g. CENTRE lane)
+    let prismBodyBlocked = false;
+    let prismBodyGeyserId = null;
+    for (let gIdx = 0; gIdx < this.geysers.length; gIdx++) {
+      const g = this.geysers[gIdx];
+      if (!g.plumeRect) continue;
+      const rect = g.plumeRect;
+      if (
+        p.x + p.radius * 0.4 >= rect.x &&
+        p.x - p.radius * 0.4 <= rect.x + rect.w &&
+        p.y + p.radius * 0.4 >= rect.y &&
+        p.y - p.radius * 0.4 <= rect.y + rect.h
+      ) {
+        prismBodyBlocked = true;
+        prismBodyGeyserId = g.id;
+        break;
+      }
+    }
+
+    // Calculate both split outgoing beams from the prism orientation
+    const baseAngles = [p.baseLeftAngleDeg, p.baseRightAngleDeg];
+    let anyOutputBlocked = prismBodyBlocked;
+    let firstBlockerId = prismBodyGeyserId;
+
+    for (let i = 0; i < p.outputs.length; i++) {
+      const out = p.outputs[i];
+      const r = this.receivers[i];
+      const beamDeg = baseAngles[i] + p.angleDeg;
+      const rad = (beamDeg * Math.PI) / 180;
+      const dx = Math.cos(rad);
+      const dy = Math.sin(rad);
+
+      out.angleDeg = beamDeg;
+      out.dirX = dx;
+      out.dirY = dy;
+
+      const toRx = r.x - p.x;
+      const toRy = r.y - p.y;
+      const distToReceiver = Math.hypot(toRx, toRy);
+      out.angleErrorDeg = angleBetweenDeg(dx, dy, toRx, toRy);
+
+      let closestT = SHARED_PHYSICS.beamLength;
+      let rawBlocked = prismBodyBlocked;
+      let blockerId = prismBodyGeyserId;
+
+      if (!rawBlocked) {
+        for (let gIdx = 0; gIdx < this.geysers.length; gIdx++) {
+          const g = this.geysers[gIdx];
+          if (!g.plumeRect) continue;
+          const hitT = rayIntersectAABB(p.x, p.y, dx, dy, closestT, g.plumeRect);
+          if (hitT !== null && hitT < closestT && hitT < distToReceiver) {
+            closestT = hitT;
+            rawBlocked = true;
+            blockerId = g.id;
+          }
+        }
+      }
+
+      if (rawBlocked && !anyOutputBlocked) {
+        anyOutputBlocked = true;
+        firstBlockerId = blockerId;
+      } else if (rawBlocked) {
+        anyOutputBlocked = true;
+      }
+
+      const rawAlign = clamp(1 - out.angleErrorDeg / p.outputFocusMaxErrorDeg, 0, 1);
+      if (!rawBlocked && rawAlign > 0.35 && distToReceiver < closestT) {
+        closestT = distToReceiver;
+      }
+
+      out.rawBlocked = rawBlocked;
+      out.blockedByGeyserId = blockerId;
+      out.endX = p.x + dx * (prismBodyBlocked ? 0 : closestT);
+      out.endY = p.y + dy * (prismBodyBlocked ? 0 : closestT);
+    }
+
+    // INTENTIONAL LEVEL 3 RULE: If steam obstructs EITHER outgoing beam, BOTH outgoing beams STOP!
+    p.blocked = p.active && anyOutputBlocked;
+    p.blockedByGeyserId = p.blocked ? firstBlockerId : null;
+
+    if (p.blocked && !p._prevBlocked) {
+      this._events.push({ type: 'prismBlocked', geyserId: p.blockedByGeyserId, x: p.x, y: p.y });
+    }
+    p._prevBlocked = p.blocked;
+
+    let bothAligned = p.active && !p.blocked;
+    for (let i = 0; i < p.outputs.length; i++) {
+      const out = p.outputs[i];
+      out.blocked = p.blocked;
+      if (!p.active || p.blocked) {
+        out.focus = 0;
+        bothAligned = false;
+      } else {
+        const alignFocus = computeBeamFocus(
+          out.angleErrorDeg,
+          p.outputFocusMaxErrorDeg,
+          this.ventFog,
+          cfg.ventFogPenalty,
+          false,
+        );
+        out.focus = clamp(alignFocus * p.inputFocus, 0, 1);
+        if (out.focus <= SHARED_PHYSICS.focusThreshold) {
+          bothAligned = false;
+        }
+      }
+    }
+    p.aligned = bothAligned;
   }
 }

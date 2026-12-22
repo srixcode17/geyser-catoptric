@@ -98,8 +98,90 @@ export const LEVEL_CONFIGS = Object.freeze({
     initialWarningOffset: 5.0,
     alternateLanes: true,
   }),
+
+  3: Object.freeze({
+    id: 3,
+    name: 'Level 3 · The Prismatic Caldera',
+    shortName: 'LEVEL 3',
+    tutorialsEnabled: false,
+    bgKey: 'bgLevel2',
+    atmosphereTheme: 'volcanic_amber',
+
+    // Two mirrors direct sunlight into the central rotatable optical prism.
+    mirrors: [
+      { id: 0, x: 170, y: 535, facing: 1, initialAngleDeg: -14, sunOriginX: 35, sunOriginY: 30 },
+      { id: 1, x: 1110, y: 535, facing: -1, initialAngleDeg: 14, sunOriginX: 1245, sunOriginY: 30 },
+    ],
+
+    // Central rotatable optical prism: splits incoming sunlight into two outgoing beams.
+    // At prism angle 0 deg, outgoing beams point directly at Receiver 0 (330,315) & Receiver 1 (950,315).
+    prism: Object.freeze({
+      x: 640,
+      y: 415,
+      radius: 36,
+      hitRadius: 48,
+      initialAngleDeg: -25, // 5 presses of Q (+5 deg each) reaches 0 deg
+      stepAngleDeg: 5,
+      baseLeftAngleDeg: -162.12, // atan2(315-415, 330-640)
+      baseRightAngleDeg: -17.88, // atan2(315-415, 950-640)
+      outputFocusMaxErrorDeg: 18,
+    }),
+
+    // Two solar receivers fed by the prism's split beams
+    receivers: [
+      { id: 0, mirrorId: 0, fedByPrism: true, prismOutputIndex: 0, x: 330, y: 315, radius: 46 },
+      { id: 1, mirrorId: 1, fedByPrism: true, prismOutputIndex: 1, x: 950, y: 315, radius: 46 },
+    ],
+
+    // Three geothermal geyser lanes (LEFT=0, CENTRE=1, RIGHT=2)
+    geysers: [
+      { id: 0, label: 'LEFT', x: 475, groundY: 642, plumeWidth: 118, plumeMaxHeight: 465 },
+      { id: 1, label: 'CENTRE', x: 640, groundY: 642, plumeWidth: 110, plumeMaxHeight: 460 },
+      { id: 2, label: 'RIGHT', x: 805, groundY: 642, plumeWidth: 118, plumeMaxHeight: 465 },
+    ],
+
+    // Controls
+    mirrorKeyboardSpeedDeg: 84,
+    mirrorMouseLerp: 12,
+    prismInputMode: 'q_clockwise', // Q rotates prism +5 deg, E switches mirrors
+
+    // Beam focus & charging (balanced: harder than L2, fair & winnable)
+    focusMaxAngleErrorDeg: 18,
+    chargeRate: 8.6,
+    chargeDecay: 0.9,
+
+    // Pressure & steam vent
+    ambientHeat: 2.3,
+    focusHeat: 5.8,
+    naturalCool: 0.65,
+    ventCoolRate: 30.0,
+    ventFogBuildRate: 0.52,
+    ventFogClearRate: 0.58,
+    ventFogPenalty: 0.55,
+
+    // Redline & non-sequential eruption cycle: LEFT (0) -> RIGHT (2) -> CENTRE (1) -> repeat
+    redline: 85,
+    redlineGrace: 1.3,
+    redlineRecovery: 0.55,
+    eruptionInterval: 7.0,
+    warningDuration: 1.5,
+    eruptionDuration: 2.0,
+    initialWarningOffset: 4.5,
+    alternateLanes: true,
+    eruptionSequence: Object.freeze([0, 2, 1]),
+  }),
 });
+
+export const LEVEL_IDS = Object.freeze(Object.keys(LEVEL_CONFIGS).map(Number).sort((a, b) => a - b));
 
 export function getLevelConfig(levelId) {
   return LEVEL_CONFIGS[levelId] || LEVEL_CONFIGS[1];
+}
+
+export function getNextLevelId(levelId) {
+  const idx = LEVEL_IDS.indexOf(levelId);
+  if (idx >= 0 && idx < LEVEL_IDS.length - 1) {
+    return LEVEL_IDS[idx + 1];
+  }
+  return null;
 }
